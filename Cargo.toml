@@ -9,7 +9,7 @@ repository = "https://github.com/ScriptSmith/ayyceedee"
 readme = "README.md"
 keywords = ["cd", "claude", "codex", "copilot", "opencode"]
 categories = ["command-line-utilities", "development-tools"]
-exclude = ["/.github", "/packaging", "/target", "/dist", "/install.sh"]
+exclude = ["/.github", "/packaging", "/target", "/dist", "/install.sh", "/acd.sh"]
 
 [[bin]]
 name = "acd"

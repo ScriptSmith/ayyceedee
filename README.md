@@ -87,6 +87,8 @@ eval "$(acd init posix)"                                      # dash, ksh and ot
 
 Without the function, ayyceedee prints the directory instead, so `cd "$(acd)"` works too. [docs/usage.md](docs/usage.md#setup) covers completions and naming the function something else.
 
+Too big or complicated for your liking? Get the core of it for Claude Code and Copilot with a 100 line [bash script](docs/bash.md) and fzf.
+
 ## Getting started
 
 Run `acd`. It lists sessions newest first; type to filter them, as in fzf. Enter takes you to the session's scratch or artifact directory, or for agents that keep none, the directory it ran in. ● marks a session its agent is working on now, and ○ one that is waiting for you.
@@ -128,6 +130,7 @@ acd config --edit      # open it in your editor, creating it with every setting 
 - [docs/usage.md](docs/usage.md): setup, the picker and its keys, actions and copying, matching, searching what was said, times, settings, every option and exit status.
 - [docs/how-it-works.md](docs/how-it-works.md): where each agent keeps its sessions, what ayyceedee reads and writes, the message cache, and the shell function.
 - [docs/sources.md](docs/sources.md): for each agent, the documentation or code that shows where it keeps its sessions and how it resumes them.
+- [docs/bash.md](docs/bash.md): acd.sh, the core of ayyceedee in a bash script, how it works, and what it leaves out.
 
 ## License
 
