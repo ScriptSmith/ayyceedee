@@ -41,6 +41,8 @@ Ctrl-/ shows the selected session's conversation beside the list, with its title
 | Esc, Ctrl-C, Ctrl-G | cancel, with exit status 130 |
 | Ctrl-U, Ctrl-W, Ctrl-A, Ctrl-E | edit the query |
 
+The mouse works as in fzf. The wheel moves through the list, or scrolls the preview when the pointer is over it. A click selects a session, or moves the cursor in the query, and a double click does what Enter does. While acd has the mouse, most terminals select text when you hold Shift. `mouse = false` leaves the mouse to the terminal.
+
 The line below the sessions shows what Enter will do: the directory, the command that resumes the session, or its ID. It says when a directory is gone or when the agent isn't installed, and then Enter does nothing.
 
 ## Actions
@@ -140,6 +142,11 @@ messages = false
 
 # Whether the picker starts with the preview of the conversation shown.
 preview = false
+
+# Whether the picker takes the mouse: the wheel moves through the list or scrolls the
+# preview, a click selects a session and a double click does what enter does. Most
+# terminals still select text with Shift held; false leaves the mouse to the terminal.
+mouse = true
 
 # How the picker shows agents: with icons from a Nerd Font when the terminal seems to have
 # one, and by name otherwise ("auto"); always with Nerd Font icons ("nerd"); with symbols

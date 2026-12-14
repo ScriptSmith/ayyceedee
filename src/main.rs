@@ -205,6 +205,7 @@ fn pick(p: Pick) -> Result<i32, String> {
             icons: settings.icons.unwrap_or_default().resolve(),
             status: settings.status != Some(false),
             preview: settings.preview == Some(true),
+            mouse: settings.mouse != Some(false),
         };
         match picker::pick(&sessions, &query, &options)? {
             Outcome::Chosen(i, action) => (&sessions[i], action, p.copy),

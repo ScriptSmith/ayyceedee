@@ -22,6 +22,7 @@ struct File {
     icons: Option<String>,
     status: Option<bool>,
     preview: Option<bool>,
+    mouse: Option<bool>,
     cache: Option<bool>,
     #[serde(default)]
     resume: HashMap<String, String>,
@@ -45,6 +46,8 @@ pub struct Config {
     /// Whether to mark sessions that are open in their agents.
     pub status: Option<bool>,
     pub preview: Option<bool>,
+    /// Whether the picker takes clicks and the wheel from the mouse.
+    pub mouse: Option<bool>,
     pub cache: Option<bool>,
     /// Commands to resume sessions with, as words, by agent.
     pub resume: HashMap<Agent, Vec<String>>,
@@ -189,6 +192,7 @@ pub fn parse(text: &str) -> Result<Config, String> {
         icons,
         status: file.status,
         preview: file.preview,
+        mouse: file.mouse,
         cache: file.cache,
         resume,
     })
@@ -252,6 +256,11 @@ pub fn template() -> String {
 # Whether the picker starts with the preview of the conversation shown.
 # preview = false
 
+# Whether the picker takes the mouse: the wheel moves through the list or scrolls the
+# preview, a click selects a session and a double click does what enter does. Most
+# terminals still select text with Shift held; false leaves the mouse to the terminal.
+# mouse = true
+
 # How the picker shows agents: with icons from a Nerd Font when the terminal seems to have
 # one, and by name otherwise ("auto"); always with Nerd Font icons ("nerd"); with symbols
 # that most fonts have ("unicode"); or by name ("none").
@@ -289,6 +298,7 @@ mod tests {
         assert_eq!(c.icons, Some(Icons::Nerd));
         assert_eq!(c.resume[&Agent::Claude], ["claude", "--resume", "{id}", "--model", "opus 5"]);
         assert_eq!(parse("height = 12").unwrap().height, Some(Height::Sessions(12)));
+        assert_eq!(parse("mouse = false").unwrap().mouse, Some(false));
         assert_eq!(parse("").unwrap(), Config::default());
         assert!(parse("colour = true").is_err());
         assert!(parse("action = \"go\"").is_err());

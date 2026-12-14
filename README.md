@@ -79,7 +79,7 @@ acd --json -m webhook | jq -r .dir            # the directories of sessions that
 
 ## Settings
 
-acd reads `~/.config/acd/config.toml` (`%APPDATA%\acd\config.toml` on Windows) if there is one. It can set what Enter does at first, which agents to list, how many sessions the picker shows, whether the preview starts out shown, icons for agents, the marks for open sessions, message search and its cache, and the commands that resume sessions, such as `claude --resume {id} --permission-mode plan`.
+acd reads `~/.config/acd/config.toml` (`%APPDATA%\acd\config.toml` on Windows) if there is one. It can set what Enter does at first, which agents to list, how many sessions the picker shows, whether the preview starts out shown, whether the picker takes the mouse, icons for agents, the marks for open sessions, message search and its cache, and the commands that resume sessions, such as `claude --resume {id} --permission-mode plan`.
 
 ```sh
 acd config --edit      # open it in your editor, creating it with every setting commented out

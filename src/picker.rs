@@ -4,12 +4,15 @@ use std::collections::HashMap;
 use std::io::{self, IsTerminal, Write};
 use std::str::FromStr;
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use std::{fmt, mem};
 
 use jiff::Timestamp;
 use ratatui::backend::CrosstermBackend;
-use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use ratatui::crossterm::{cursor, execute, terminal};
+use ratatui::crossterm::event::{
+    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::crossterm::{Command, cursor, execute, terminal};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -66,6 +69,9 @@ impl Height {
 /// The prompt line and the footer.
 const CHROME: u16 = 2;
 
+/// How soon a second click must come to make a double click, as in fzf.
+const DOUBLE_CLICK: Duration = Duration::from_millis(500);
+
 pub enum Outcome {
     Chosen(usize, Action),
     /// Copy what the action gives, rather than doing it.
@@ -85,6 +91,8 @@ pub struct Options {
     pub status: bool,
     /// Whether to start with the preview shown.
     pub preview: bool,
+    /// Whether to take clicks and the wheel from the mouse.
+    pub mouse: bool,
 }
 
 struct Picker<'a> {
@@ -96,8 +104,14 @@ struct Picker<'a> {
     visible: Vec<usize>,
     selected: usize,
     offset: usize,
-    /// How many sessions the list showed when last drawn.
-    rows: usize,
+    /// Where the picker, its list and the preview were last drawn.
+    area: Rect,
+    list: Rect,
+    pane: Option<Rect>,
+    /// The session last clicked, and when, to tell a double click by.
+    clicked: Option<(Instant, usize)>,
+    /// Whether the button held down made a double click, which chooses when let go.
+    double: bool,
     action: Action,
     /// Whether typing also looks in what was said in sessions.
     deep: bool,
@@ -120,39 +134,8 @@ struct Picker<'a> {
 }
 
 pub fn pick(sessions: &[Session], query: &str, options: &Options) -> Result<Outcome, String> {
-    let &Options { action, deep, limit, height, icons, status, preview } = options;
-    let mut picker = Picker {
-        sessions,
-        haystacks: sessions.iter().map(Haystack::new).collect(),
-        query: if deep { Query::exact(query) } else { Query::fuzzy(query) },
-        input: query.chars().collect(),
-        cursor: query.chars().count(),
-        visible: Vec::new(),
-        selected: 0,
-        offset: 0,
-        rows: 10,
-        action,
-        deep,
-        words: Vec::new(),
-        texts: (0..sessions.len()).map(|_| None).collect(),
-        read: 0,
-        reader: None,
-        hits: HashMap::new(),
-        limit,
-        installed: HashMap::new(),
-        icons,
-        status,
-        preview: Preview::default(),
-        now: Timestamp::now(),
-        color: std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty()),
-    };
-    if deep {
-        picker.start_reading();
-    }
-    if preview {
-        picker.toggle_preview();
-    }
-    picker.refilter(false);
+    let &Options { height, preview, mouse, .. } = options;
+    let mut picker = Picker::new(sessions, query, options);
 
     let _tty = TtyStdout::take()
         .map_err(|_| "there is no terminal to show the picker in; --latest and --list need none".to_string())?;
@@ -161,13 +144,16 @@ pub fn pick(sessions: &[Session], query: &str, options: &Options) -> Result<Outc
     let items = if preview { usize::MAX } else { sessions.len() };
     let viewport = if height.fullscreen() { Viewport::Fullscreen } else { Viewport::Inline(height.lines(rows, items)) };
     terminal::enable_raw_mode().map_err(|e| format!("could not set up the terminal: {e}"))?;
-    let restore = Restore { fullscreen: height.fullscreen() };
+    let restore = Restore { fullscreen: height.fullscreen(), mouse };
     std::panic::set_hook(Box::new(move |info| {
-        Restore::undo(height.fullscreen());
+        Restore::undo(height.fullscreen(), mouse);
         eprintln!("{info}");
     }));
     if height.fullscreen() {
         execute!(io::stdout(), terminal::EnterAlternateScreen).map_err(|e| e.to_string())?;
+    }
+    if mouse {
+        execute!(io::stdout(), MouseReports(true)).map_err(|e| e.to_string())?;
     }
     let mut term = Terminal::with_options(CrosstermBackend::new(io::stdout()), TerminalOptions { viewport })
         .map_err(|e| format!("could not set up the terminal: {e}"))?;
@@ -183,7 +169,48 @@ pub fn pick(sessions: &[Session], query: &str, options: &Options) -> Result<Outc
     outcome
 }
 
-impl Picker<'_> {
+impl<'a> Picker<'a> {
+    fn new(sessions: &'a [Session], query: &str, options: &Options) -> Picker<'a> {
+        let &Options { action, deep, limit, icons, status, preview, .. } = options;
+        let mut picker = Picker {
+            sessions,
+            haystacks: sessions.iter().map(Haystack::new).collect(),
+            query: if deep { Query::exact(query) } else { Query::fuzzy(query) },
+            input: query.chars().collect(),
+            cursor: query.chars().count(),
+            visible: Vec::new(),
+            selected: 0,
+            offset: 0,
+            area: Rect::default(),
+            list: Rect::default(),
+            pane: None,
+            clicked: None,
+            double: false,
+            action,
+            deep,
+            words: Vec::new(),
+            texts: (0..sessions.len()).map(|_| None).collect(),
+            read: 0,
+            reader: None,
+            hits: HashMap::new(),
+            limit,
+            installed: HashMap::new(),
+            icons,
+            status,
+            preview: Preview::default(),
+            now: Timestamp::now(),
+            color: std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty()),
+        };
+        if deep {
+            picker.start_reading();
+        }
+        if preview {
+            picker.toggle_preview();
+        }
+        picker.refilter(false);
+        picker
+    }
+
     fn run(&mut self, term: &mut Terminal<CrosstermBackend<io::Stdout>>) -> io::Result<Outcome> {
         loop {
             term.draw(|f| self.draw(f))?;
@@ -191,9 +218,11 @@ impl Picker<'_> {
             let busy = self.reader.is_some() || self.preview.pending.is_some();
             let wait = if busy { Duration::from_millis(80) } else { Duration::from_secs(60) };
             if event::poll(wait)?
-                && let Event::Key(key) = event::read()?
-                && key.kind != KeyEventKind::Release
-                && let Some(outcome) = self.key(key)
+                && let Some(outcome) = match event::read()? {
+                    Event::Key(key) if key.kind != KeyEventKind::Release => self.key(key),
+                    Event::Mouse(mouse) => self.mouse(mouse),
+                    _ => None,
+                }
             {
                 return Ok(outcome);
             }
@@ -205,7 +234,7 @@ impl Picker<'_> {
         let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
         let alt = key.modifiers.contains(KeyModifiers::ALT);
         let shift = key.modifiers.contains(KeyModifiers::SHIFT);
-        let page = self.rows.max(1);
+        let page = usize::from(self.list.height.max(1));
         match key.code {
             KeyCode::Enter => return self.choose(self.action),
             KeyCode::Char('r') if ctrl => {
@@ -262,6 +291,36 @@ impl Picker<'_> {
             _ => {}
         }
         None
+    }
+
+    /// The wheel moves through the list or scrolls the preview, a click selects a session or
+    /// moves the cursor in the query, and a double click chooses, as in fzf.
+    fn mouse(&mut self, mouse: MouseEvent) -> Option<Outcome> {
+        let at = Position::new(mouse.column, mouse.row);
+        let over_pane = self.pane.is_some_and(|p| p.contains(at));
+        match mouse.kind {
+            MouseEventKind::ScrollUp if over_pane => self.scroll_preview(-3),
+            MouseEventKind::ScrollDown if over_pane => self.scroll_preview(3),
+            MouseEventKind::ScrollUp if self.area.contains(at) => self.move_by(-1),
+            MouseEventKind::ScrollDown if self.area.contains(at) => self.move_by(1),
+            MouseEventKind::Down(MouseButton::Left) => self.click(at),
+            MouseEventKind::Up(MouseButton::Left) if mem::take(&mut self.double) => return self.choose(self.action),
+            _ => {}
+        }
+        None
+    }
+
+    fn click(&mut self, at: Position) {
+        self.double = false;
+        if at.y == self.area.y && self.area.contains(at) {
+            self.cursor = cursor_at(&self.input, at.x.saturating_sub(self.area.x + 2));
+        } else if self.list.contains(at) {
+            let n = self.offset + usize::from(at.y - self.list.y);
+            let Some(&i) = self.visible.get(n) else { return };
+            self.selected = n;
+            self.double = self.clicked.is_some_and(|(when, last)| last == i && when.elapsed() < DOUBLE_CLICK);
+            self.clicked = if self.double { None } else { Some((Instant::now(), i)) };
+        }
     }
 
     /// Chooses the selected session for `action`, unless the footer says it can't be done.
@@ -451,6 +510,9 @@ impl Picker<'_> {
 
     fn draw(&mut self, f: &mut Frame) {
         let area = f.area();
+        self.area = area;
+        self.list = Rect::default();
+        self.pane = None;
         if area.height < CHROME + 1 || area.width < 10 {
             return;
         }
@@ -462,7 +524,7 @@ impl Picker<'_> {
             Rect { x: area.right() - w, width: w, ..list }
         });
         let rows = list.height as usize;
-        self.rows = rows;
+        (self.list, self.pane) = (list, pane);
         if self.selected < self.offset {
             self.offset = self.selected;
         } else if self.selected >= self.offset + rows {
@@ -926,6 +988,18 @@ fn highlight(text: &str, indices: &[u32], style: Style, hl: Style) -> Vec<Span<'
     spans
 }
 
+/// Where the cursor goes for a click `x` columns into `input`: before the character clicked.
+fn cursor_at(input: &[char], x: u16) -> usize {
+    let mut right = 0;
+    input
+        .iter()
+        .take_while(|&&c| {
+            right += char_width(c);
+            right <= x
+        })
+        .count()
+}
+
 fn char_width(c: char) -> u16 {
     ratatui::text::Span::raw(c.to_string()).width() as u16
 }
@@ -960,14 +1034,39 @@ fn fit_left_shift(s: &str, width: usize) -> (String, usize) {
     (std::iter::once('…').chain(s.chars().skip(skip)).collect(), skip - 1)
 }
 
+/// Asks the terminal to report the mouse's clicks and wheel, or to stop. fzf asks for the same;
+/// crossterm's EnableMouseCapture asks for every move of the mouse too.
+struct MouseReports(bool);
+
+impl Command for MouseReports {
+    fn write_ansi(&self, f: &mut impl fmt::Write) -> fmt::Result {
+        // Normal tracking, in SGR's encoding, which has no limit on columns and rows.
+        f.write_str(if self.0 { "\x1b[?1000h\x1b[?1006h" } else { "\x1b[?1006l\x1b[?1000l" })
+    }
+
+    #[cfg(windows)]
+    fn execute_winapi(&self) -> io::Result<()> {
+        if self.0 { event::EnableMouseCapture.execute_winapi() } else { event::DisableMouseCapture.execute_winapi() }
+    }
+
+    #[cfg(windows)]
+    fn is_ansi_code_supported(&self) -> bool {
+        false
+    }
+}
+
 /// Puts the terminal back as it was.
 struct Restore {
     fullscreen: bool,
+    mouse: bool,
 }
 
 impl Restore {
-    fn undo(fullscreen: bool) {
+    fn undo(fullscreen: bool, mouse: bool) {
         let mut out = io::stdout();
+        if mouse {
+            let _ = execute!(out, MouseReports(false));
+        }
         if fullscreen {
             let _ = execute!(out, terminal::LeaveAlternateScreen);
         }
@@ -979,7 +1078,7 @@ impl Restore {
 
 impl Drop for Restore {
     fn drop(&mut self) {
-        Restore::undo(self.fullscreen);
+        Restore::undo(self.fullscreen, self.mouse);
         let _ = std::panic::take_hook();
     }
 }
@@ -1066,6 +1165,85 @@ mod tests {
         );
         assert_eq!(occurrences("née webhook", "webhook"), vec![4, 5, 6, 7, 8, 9, 10]);
         assert!(occurrences("nothing", "webhook").is_empty());
+    }
+
+    #[test]
+    fn places_the_cursor() {
+        let input: Vec<char> = "a日b".chars().collect();
+        assert_eq!(cursor_at(&input, 0), 0);
+        assert_eq!(cursor_at(&input, 1), 1);
+        assert_eq!(cursor_at(&input, 2), 1);
+        assert_eq!(cursor_at(&input, 3), 2);
+        assert_eq!(cursor_at(&input, 40), 3);
+    }
+
+    #[test]
+    fn takes_the_mouse() {
+        use ratatui::backend::TestBackend;
+        let sessions: Vec<Session> = (0..30)
+            .map(|n| Session::new(Agent::Codex, format!("s{n}"), Timestamp::UNIX_EPOCH, "/nowhere".into()))
+            .collect();
+        let options = Options {
+            action: Action::Id,
+            deep: false,
+            limit: None,
+            height: Height::default(),
+            icons: Icons::None,
+            status: false,
+            preview: false,
+            mouse: true,
+        };
+        let mut picker = Picker::new(&sessions, "", &options);
+        let mut term = Terminal::new(TestBackend::new(80, 12)).unwrap();
+        let mut draw = |picker: &mut Picker| {
+            term.draw(|f| picker.draw(f)).unwrap();
+        };
+        let mouse = |kind, column, row| MouseEvent { kind, column, row, modifiers: KeyModifiers::NONE };
+        let (down, up) = (MouseEventKind::Down(MouseButton::Left), MouseEventKind::Up(MouseButton::Left));
+        draw(&mut picker);
+
+        // The list is on rows 1 to 10, below the prompt.
+        picker.mouse(mouse(MouseEventKind::ScrollDown, 5, 3));
+        assert_eq!(picker.selected, 1);
+        picker.mouse(mouse(MouseEventKind::ScrollUp, 5, 3));
+        picker.mouse(mouse(MouseEventKind::ScrollUp, 5, 3));
+        assert_eq!(picker.selected, 0);
+
+        assert!(picker.mouse(mouse(down, 5, 4)).is_none());
+        assert!(picker.mouse(mouse(up, 5, 4)).is_none());
+        assert_eq!(picker.selected, 3);
+        picker.mouse(mouse(down, 5, 4));
+        assert!(matches!(picker.mouse(mouse(up, 5, 4)), Some(Outcome::Chosen(3, Action::Id))));
+
+        // Clicks on different sessions make no double click.
+        picker.mouse(mouse(down, 5, 2));
+        picker.mouse(mouse(up, 5, 2));
+        picker.mouse(mouse(down, 5, 3));
+        assert!(picker.mouse(mouse(up, 5, 3)).is_none());
+        assert_eq!(picker.selected, 2);
+
+        for _ in 0..13 {
+            picker.mouse(mouse(MouseEventKind::ScrollDown, 5, 3));
+        }
+        draw(&mut picker);
+        assert_eq!(picker.offset, 6);
+        picker.mouse(mouse(down, 5, 1));
+        assert_eq!(picker.selected, 6);
+
+        picker.input = "héllo".chars().collect();
+        draw(&mut picker);
+        picker.mouse(mouse(down, 5, 0));
+        assert_eq!(picker.cursor, 3);
+        picker.mouse(mouse(down, 0, 0));
+        assert_eq!(picker.cursor, 0);
+
+        // With the preview beside the list, the wheel scrolls it there.
+        picker.toggle_preview();
+        draw(&mut picker);
+        picker.mouse(mouse(MouseEventKind::ScrollDown, 60, 5));
+        assert_eq!((picker.selected, picker.preview.scroll), (6, 3));
+        picker.mouse(mouse(MouseEventKind::ScrollDown, 5, 5));
+        assert_eq!(picker.selected, 7);
     }
 
     #[test]

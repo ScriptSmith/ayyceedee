@@ -42,7 +42,9 @@ or when its output goes to a pipe or a file, it prints that instead.
 Keys: up/down or ctrl-p/ctrl-n to move, page up/down to move a page, tab and shift-tab to
 choose what enter does, ctrl-r to resume, ctrl-y to copy, ctrl-/ to show or hide the preview
 of the conversation, shift-up/down to scroll it, ctrl-s to search what was said too, ctrl-u
-and ctrl-w to delete, esc or ctrl-c to cancel (exit status 130).
+and ctrl-w to delete, esc or ctrl-c to cancel (exit status 130). The mouse wheel moves
+through the list, or scrolls the preview when over it; a click selects a session, and a
+double click does what enter does.
 
 In the list, ● marks a session its agent is working on now, ○ one that is waiting for you, and
 ◎ one that is open, and the line at the bottom says so of the selected session in words.
@@ -88,10 +90,10 @@ Searching messages keeps a copy of their text in ~/.cache/acd/messages, readable
 so that it needn't read unchanged transcripts again.
 
 Settings: ~/.config/acd/config.toml, or the file $ACD_CONFIG names, can set what enter does at
-first, the agents, the picker's height, the preview, icons for agents, the marks for open
-sessions, message search and its cache, and the commands that resume sessions. acd config
---create makes it with every setting commented out, and acd config --edit opens it. Options
-and ACD_* variables come before it.
+first, the agents, the picker's height, the preview, the mouse, icons for agents, the marks
+for open sessions, message search and its cache, and the commands that resume sessions. acd
+config --create makes it with every setting commented out, and acd config --edit opens it.
+Options and ACD_* variables come before it.
 
 Examples:
   acd                         choose a session and go to its scratch directory
