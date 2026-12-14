@@ -135,7 +135,7 @@ jobs:
           chmod +x acd-x86_64 acd-aarch64 acd-armv7 acd-macos-aarch64 acd-macos-x86_64
           for build in x86_64:linux aarch64:linux armv7:linux aarch64:macos x86_64:macos x86_64:windows; do
             arch=${build%%:*} os=${build#*:}
-            pkg=acd-$arch-$os
+            pkg=ayyceedee-$arch-$os
             mkdir -p "$pkg"
             case $os in
             linux) cp "acd-$arch" "$pkg/acd" ;;
@@ -148,14 +148,14 @@ jobs:
             *) tar -czf "$pkg.tar.gz" "$pkg" ;;
             esac
           done
-          sha256sum acd-*-linux.tar.gz acd-*-macos.tar.gz acd-x86_64-windows.zip > SHA256SUMS
+          sha256sum ayyceedee-*-linux.tar.gz ayyceedee-*-macos.tar.gz ayyceedee-x86_64-windows.zip > SHA256SUMS
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes \
-            acd-*-linux.tar.gz acd-*-macos.tar.gz acd-x86_64-windows.zip SHA256SUMS
+            ayyceedee-*-linux.tar.gz ayyceedee-*-macos.tar.gz ayyceedee-x86_64-windows.zip SHA256SUMS
 
   # The crate is ayyceedee, and it installs the command acd.
   # One-time setup: crates.io adds trusted publishers only to crates that exist, so this job fails

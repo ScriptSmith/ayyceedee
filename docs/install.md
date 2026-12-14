@@ -35,13 +35,13 @@ Each package holds all six release builds of ayyceedee (Linux on x86_64, aarch64
 Take an archive from the [releases page](https://github.com/ScriptSmith/ayyceedee/releases). There are static builds for x86_64, aarch64 and armv7 Linux, builds for x86_64 and aarch64 macOS, and an x86_64 build for Windows. Each archive holds `acd`, or `acd.exe` on Windows, with the README, the docs and the licenses. Put `acd` in a directory on your `PATH`:
 
 ```sh
-curl -L https://github.com/ScriptSmith/ayyceedee/releases/latest/download/acd-x86_64-linux.tar.gz |
-  tar -xz -C ~/.local/bin --strip-components=1 acd-x86_64-linux/acd
+curl -L https://github.com/ScriptSmith/ayyceedee/releases/latest/download/ayyceedee-x86_64-linux.tar.gz |
+  tar -xz -C ~/.local/bin --strip-components=1 ayyceedee-x86_64-linux/acd
 ```
 
 ## Windows
 
-Unzip `acd-x86_64-windows.zip` and add the folder it makes to your `PATH`. Windows 11 on Arm runs the x86_64 build under emulation.
+Unzip `ayyceedee-x86_64-windows.zip` and add the folder it makes to your `PATH`. Windows 11 on Arm runs the x86_64 build under emulation.
 
 ## macOS
 

@@ -55,7 +55,7 @@ main() {
 	trap 'rm -rf "$tmp"' EXIT
 	trap 'exit 1' INT TERM
 
-	pkg=acd-$arch-$os
+	pkg=ayyceedee-$arch-$os
 	echo "Downloading $pkg.tar.gz from $base"
 	fetch "$base/$pkg.tar.gz" "$tmp/$pkg.tar.gz" || die "could not download $base/$pkg.tar.gz"
 	fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || die "could not download $base/SHA256SUMS"
