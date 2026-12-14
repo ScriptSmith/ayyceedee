@@ -12,7 +12,7 @@ use crate::util;
 /// Runs the agent on the session, in the directory it ran in, and waits for it. Returns its
 /// exit status and the directory, for the shell to go to when it is done.
 pub fn resume(s: &Session) -> Result<(i32, Option<PathBuf>), String> {
-    let cmd = s.resume_command().ok_or_else(|| format!("acd can't resume {} sessions", s.agent.product()))?;
+    let cmd = s.resume_command().ok_or_else(|| format!("ayyceedee can't resume {} sessions", s.agent.product()))?;
     let dir = match &s.cwd {
         Some(dir) if dir.is_dir() => Some(dir.clone()),
         Some(dir) => {

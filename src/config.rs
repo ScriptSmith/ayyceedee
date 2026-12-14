@@ -127,7 +127,7 @@ pub fn set(config: Config) {
     let _ = CONFIG.set(config);
 }
 
-/// $ACD_CONFIG, or config.toml in acd's directory in the user's config directory.
+/// $ACD_CONFIG, or config.toml in the ayyceedee directory in the user's config directory.
 pub fn path() -> Option<PathBuf> {
     if let Some(path) = env_dir("ACD_CONFIG") {
         return Some(path);
@@ -137,7 +137,7 @@ pub fn path() -> Option<PathBuf> {
     } else {
         env_dir("XDG_CONFIG_HOME").unwrap_or_else(|| util::home().join(".config"))
     };
-    Some(base.join("acd").join("config.toml"))
+    Some(base.join("ayyceedee").join("config.toml"))
 }
 
 pub fn load() -> Result<Config, String> {
@@ -152,7 +152,8 @@ pub fn load() -> Result<Config, String> {
 pub fn parse(text: &str) -> Result<Config, String> {
     let file: File = toml::from_str(text).map_err(|e| e.message().to_string())?;
     let agent = |name: &str| {
-        Agent::from_str(name, true).map_err(|_| format!("{name:?} is not an agent acd knows; acd agents lists them"))
+        Agent::from_str(name, true)
+            .map_err(|_| format!("{name:?} is not an agent ayyceedee knows; acd agents lists them"))
     };
     let action = match file.action.as_deref() {
         None => None,
@@ -237,7 +238,8 @@ fn words(command: &str) -> Option<Vec<String>> {
 pub fn template() -> String {
     let path = path().map(|p| util::tilde(&p)).unwrap_or_else(|| "config.toml".into());
     format!(
-        r#"# acd's settings. Save this as {path} and uncomment what you want to change.
+        r#"# ayyceedee's settings. Save this as {path}
+# and uncomment what you want to change.
 # Options on the command line and ACD_* variables come before these.
 
 # What enter does in the picker at first, and what --latest does: files, state, cwd,

@@ -1,4 +1,4 @@
-# Installing acd
+# Installing ayyceedee
 
 This page covers the install script, the npm and PyPI packages, release archives, which also work on Windows, where the script doesn't run, and Cargo. Each of them installs the `acd` program. The install script also adds [its shell function](usage.md#setup) when it can; after the others, run `acd init --install`.
 
@@ -14,21 +14,21 @@ When the directory it put `acd` in is on your `PATH` and your login shell, `$SHE
 
 ## With npm, uv or pipx
 
-The `ayyceedee` packages on npm and PyPI work on Linux, macOS and Windows. They are called ayyceedee because acd is taken on both, and they install the program as both `acd` and `ayyceedee`. `npx` and `uvx` run it without installing it:
+The `ayyceedee` packages on npm and PyPI work on Linux, macOS and Windows, and install the program as both `acd` and `ayyceedee`. `npx` and `uvx` run it without installing it:
 
 ```sh
 npx ayyceedee
 uvx ayyceedee
 ```
 
-The shell function runs the `acd` on your `PATH`, so it needs acd installed:
+The shell function runs the `acd` on your `PATH`, so it needs ayyceedee installed:
 
 ```sh
 npm install -g ayyceedee
 uv tool install ayyceedee    # or: pipx install ayyceedee
 ```
 
-Each package holds all six release builds of acd (Linux on x86_64, aarch64 and armv7, macOS on aarch64 and x86_64, and Windows on x86_64) and a small launcher that runs the one for this machine. Windows on Arm runs the x86_64 build under emulation.
+Each package holds all six release builds of ayyceedee (Linux on x86_64, aarch64 and armv7, macOS on aarch64 and x86_64, and Windows on x86_64) and a small launcher that runs the one for this machine. Windows on Arm runs the x86_64 build under emulation.
 
 ## From a release archive
 

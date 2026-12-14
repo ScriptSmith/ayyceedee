@@ -21,7 +21,7 @@ const builds = {
 
 const system = `${process.platform} ${process.arch}`;
 if (!builds[system]) {
-  console.error(`acd: there is no acd build for ${system}`);
+  console.error(`acd: there is no ayyceedee build for ${system}`);
   process.exit(1);
 }
 const exe = path.join(__dirname, builds[system]);

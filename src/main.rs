@@ -267,7 +267,8 @@ fn result_of(s: &Session, action: Action) -> Result<(String, String), String> {
             (dir.display().to_string(), util::tilde(&dir))
         }
         Action::Resume => {
-            let cmd = s.resume_command().ok_or_else(|| format!("acd can't resume {} sessions", s.agent.product()))?;
+            let cmd =
+                s.resume_command().ok_or_else(|| format!("ayyceedee can't resume {} sessions", s.agent.product()))?;
             let mut text = actions::shell_words(&cmd);
             if let Some(cwd) = &s.cwd {
                 text = format!("cd {} && {text}", actions::shell_words(&[cwd.display().to_string()]));
@@ -283,7 +284,7 @@ fn result_of(s: &Session, action: Action) -> Result<(String, String), String> {
 }
 
 fn config_command(c: &cli::ConfigCommand) -> Result<i32, String> {
-    let path = config::path().ok_or("found no directory for acd's config file")?;
+    let path = config::path().ok_or("found no directory for ayyceedee's config file")?;
     let shown = util::tilde(&path);
     if c.path {
         out(&format!("{}\n", path.display()));
@@ -327,7 +328,7 @@ fn go(dir: &Path, cd_file: Option<&Path>, print: bool) -> Result<(), String> {
             let _ = out.write_all(dir.as_os_str().as_encoded_bytes());
             let _ = out.write_all(b"\n");
             if out.is_terminal() {
-                eprintln!("acd: printed the directory, as acd can't change your shell's; {}", setup_hint());
+                eprintln!("acd: printed the directory, as ayyceedee can't change your shell's; {}", setup_hint());
             }
         }
         None => {}
@@ -344,7 +345,7 @@ fn nothing_found(agents: &[Agent], none_at_all: bool, p: &Pick) -> String {
     let filtered = p.since.is_some() || p.until.is_some() || p.on.is_some() || p.project.is_some() || p.here;
     if none_at_all && !filtered {
         let names: Vec<&str> = agents.iter().map(|a| a.name()).collect();
-        format!("no sessions found for {}; `acd agents` shows where acd looks", names.join(", "))
+        format!("no sessions found for {}; `acd agents` shows where ayyceedee looks", names.join(", "))
     } else {
         "no sessions match".into()
     }

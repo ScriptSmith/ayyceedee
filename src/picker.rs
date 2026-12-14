@@ -339,7 +339,7 @@ impl<'a> Picker<'a> {
             }
             Action::Resume => {
                 let Some(cmd) = s.resume_command() else {
-                    return Some(format!("acd can't resume {} sessions", s.agent.product()));
+                    return Some(format!("ayyceedee can't resume {} sessions", s.agent.product()));
                 };
                 let installed = *self.installed.entry(s.agent).or_insert_with(|| util::on_path(&cmd[0]));
                 if !installed {

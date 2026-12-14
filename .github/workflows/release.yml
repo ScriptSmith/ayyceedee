@@ -157,7 +157,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes \
             acd-*-linux.tar.gz acd-*-macos.tar.gz acd-x86_64-windows.zip SHA256SUMS
 
-  # The crate is ayyceedee, since acd is taken on PyPI and npm, and it installs the command acd.
+  # The crate is ayyceedee, and it installs the command acd.
   # One-time setup: crates.io adds trusted publishers only to crates that exist, so this job fails
   # on the first release, and that version goes up by hand from a checkout of the tag
   # (cargo login, then cargo publish). Then add a trusted publisher in the crate's settings on

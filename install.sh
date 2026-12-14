@@ -1,9 +1,9 @@
 #!/bin/sh
-# Installs acd on Linux or macOS from its GitHub releases:
+# Installs ayyceedee on Linux or macOS from its GitHub releases:
 #   curl -fsSL https://raw.githubusercontent.com/ScriptSmith/ayyceedee/main/install.sh | sh
 #
 # ACD_VERSION picks a release (default: the latest), and ACD_PREFIX picks where it goes
-# (default: ~/.local, so acd lands in ~/.local/bin). It then adds acd's shell function to the
+# (default: ~/.local, so acd lands in ~/.local/bin). It then adds the acd shell function to the
 # startup file of your login shell, with acd init --install, unless ACD_NO_INIT is set.
 
 set -eu
@@ -16,13 +16,13 @@ main() {
 	case $(uname -s) in
 	Linux) os=linux ;;
 	Darwin) os=macos ;;
-	*) die "this script installs acd on Linux and macOS; on Windows, take the zip from the releases page" ;;
+	*) die "this script installs ayyceedee on Linux and macOS; on Windows, take the zip from the releases page" ;;
 	esac
 	case $(uname -m) in
 	x86_64 | amd64) arch=x86_64 ;;
 	aarch64 | arm64) arch=aarch64 ;;
 	armv7l | armv7 | armv8l) arch=armv7 ;;
-	*) die "there is no acd build for $(uname -m)" ;;
+	*) die "there is no ayyceedee build for $(uname -m)" ;;
 	esac
 	# A shell running under Rosetta reports x86_64 on Apple silicon.
 	if [ "$os" = macos ] && [ "$arch" = x86_64 ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then
@@ -40,7 +40,7 @@ main() {
 	elif command -v wget >/dev/null 2>&1; then
 		fetch() { wget -qO "$2" "$1"; }
 	else
-		die "curl or wget is needed to download acd"
+		die "curl or wget is needed to download ayyceedee"
 	fi
 	if command -v sha256sum >/dev/null 2>&1; then
 		sha256() { sha256sum "$1" | cut -d' ' -f1; }
@@ -77,7 +77,7 @@ main() {
 	*:"$bin":*) add_function ;;
 	*) echo "$bin is not in your PATH. Add it to your shell's startup file, for example:
   export PATH=\"$bin:\$PATH\"
-then run acd init --install to add the shell function that lets acd change your directory." ;;
+then run acd init --install to add the shell function that lets ayyceedee change your directory." ;;
 	esac
 }
 
@@ -89,11 +89,11 @@ add_function() {
 		bash | zsh | fish | nu | pwsh) "$bin/acd" init "$shell" --install && return ;;
 		esac
 	fi
-	echo "acd changes your shell's directory with a shell function. Run acd init to see how to add it."
+	echo "ayyceedee changes your shell's directory with a shell function. Run acd init to see how to add it."
 }
 
 die() {
-	echo "acd install: $*" >&2
+	echo "ayyceedee install: $*" >&2
 	exit 1
 }
 

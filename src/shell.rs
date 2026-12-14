@@ -88,7 +88,7 @@ pub fn install(shell: Shell, name: &str) -> Result<String, String> {
                 "could not ask pwsh or powershell where your profile is; add this line to the file $PROFILE names:\n  {line}"
             ),
             _ => format!(
-                "$ENV is not set, so acd can't tell which file your shell reads at startup; add this line to it:\n  {line}"
+                "$ENV is not set, so ayyceedee can't tell which file your shell reads at startup; add this line to it:\n  {line}"
             ),
         });
     };
@@ -105,7 +105,7 @@ pub fn install(shell: Shell, name: &str) -> Result<String, String> {
         Added::Now => format!("{saved}Added this line to {shown}:\n\n  {line}\n\nOpen a new shell to use it.\n"),
         Added::Already => format!("{saved}{shown} sets up the function already.\n"),
         Added::Other(found) => format!(
-            "{saved}{shown} sets up the function already, with this line, so acd left it as it is:\n\n  {found}\n"
+            "{saved}{shown} sets up the function already, with this line, so ayyceedee left it as it is:\n\n  {found}\n"
         ),
     })
 }
@@ -125,7 +125,7 @@ fn add_line(file: &Path, line: &str, needle: &str) -> Result<Added, String> {
     let shown = util::tilde(file);
     let text = match std::fs::read(file) {
         Ok(bytes) => String::from_utf8(bytes)
-            .map_err(|_| format!("{shown} is not UTF-8, so acd left it alone; add this line to it:\n  {line}"))?,
+            .map_err(|_| format!("{shown} is not UTF-8, so ayyceedee left it alone; add this line to it:\n  {line}"))?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(format!("could not read {shown}: {e}")),
     };

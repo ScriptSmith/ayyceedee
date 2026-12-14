@@ -32,7 +32,7 @@ def build():
 def main():
     name = build()
     if name is None:
-        sys.exit(f"acd: there is no acd build for {sys.platform} {platform.machine()}")
+        sys.exit(f"acd: there is no ayyceedee build for {sys.platform} {platform.machine()}")
     exe = os.path.join(os.path.dirname(os.path.abspath(__file__)), name)
     argv = ["acd", *sys.argv[1:]]
     try:

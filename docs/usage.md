@@ -1,4 +1,4 @@
-# Using acd
+# Using ayyceedee
 
 ## Setup
 
@@ -15,9 +15,9 @@ eval "$(acd init posix)"                                      # dash, ksh and ot
 
 `--cmd NAME` names the function something else, as in `acd init zsh --cmd ad`.
 
-`--install` appends the line to the file above, creating it if it isn't there. It leaves the file as it is if a line in it already runs `acd init`, so running it twice adds one line. For zsh the file is in `$ZDOTDIR` when that is set, and for fish under `$XDG_CONFIG_HOME`. For nushell, acd asks `nu` for its config directory, saves the function there as `acd.nu`, and adds `source acd.nu` to config.nu. For PowerShell, it asks `pwsh`, or on Windows `powershell` without it, where `$PROFILE` is. For POSIX shells, it adds the line to the file `$ENV` names, and stops with an error when `ENV` is not set.
+`--install` appends the line to the file above, creating it if it isn't there. It leaves the file as it is if a line in it already runs `acd init`, so running it twice adds one line. For zsh the file is in `$ZDOTDIR` when that is set, and for fish under `$XDG_CONFIG_HOME`. For nushell, ayyceedee asks `nu` for its config directory, saves the function there as `acd.nu`, and adds `source acd.nu` to config.nu. For PowerShell, it asks `pwsh`, or on Windows `powershell` without it, where `$PROFILE` is. For POSIX shells, it adds the line to the file `$ENV` names, and stops with an error when `ENV` is not set.
 
-Without the function, acd prints the directory, so `cd "$(acd)"` works too. In bash, zsh, fish and POSIX shells the function does the same when its output is captured, so `dir=$(acd -L)` works with it installed. In nushell, the function's output can't be piped.
+Without the function, ayyceedee prints the directory, so `cd "$(acd)"` works too. In bash, zsh, fish and POSIX shells the function does the same when its output is captured, so `dir=$(acd -L)` works with it installed. In nushell, the function's output can't be piped.
 
 `acd completions SHELL` prints a completion script for bash, zsh, fish, elvish or PowerShell. Save it where your shell loads completions from, such as `~/.local/share/bash-completion/completions/acd`, a directory in zsh's `$fpath` as `_acd`, or `~/.config/fish/completions/acd.fish`.
 
@@ -43,7 +43,7 @@ Ctrl-/ shows the selected session's conversation beside the list, with its title
 | Esc, Ctrl-C, Ctrl-G | cancel, with exit status 130 |
 | Ctrl-U, Ctrl-W, Ctrl-A, Ctrl-E | edit the query |
 
-The mouse works as in fzf. The wheel moves through the list, or scrolls the preview when the pointer is over it. A click selects a session, or moves the cursor in the query, and a double click does what Enter does. While acd has the mouse, most terminals select text when you hold Shift. `mouse = false` leaves the mouse to the terminal.
+The mouse works as in fzf. The wheel moves through the list, or scrolls the preview when the pointer is over it. A click selects a session, or moves the cursor in the query, and a double click does what Enter does. While ayyceedee has the mouse, most terminals select text when you hold Shift. `mouse = false` leaves the mouse to the terminal.
 
 The line below the sessions shows what Enter will do: the directory, the command that resumes the session, or its ID. It says when a directory is gone or when the agent isn't installed, and then Enter does nothing.
 
@@ -59,14 +59,14 @@ The line below the sessions shows what Enter will do: the directory, the command
 | `id` | `--id` | prints the session's ID | the ID |
 
 - `files` makes the directory if it doesn't exist yet, as Claude Code does, private to you. For agents that keep none, it is the directory the session ran in.
-- `resume` runs the agent in the directory the session ran in. When the agent exits, the shell function leaves you in that directory, and acd exits with the agent's status. Ctrl-C goes to the agent, as it would if you had run it yourself. The `resume` setting changes the command for an agent.
+- `resume` runs the agent in the directory the session ran in. When the agent exits, the shell function leaves you in that directory, and ayyceedee exits with the agent's status. Ctrl-C goes to the agent, as it would if you had run it yourself. The `resume` setting changes the command for an agent.
 - `read` shows your prompts and the agent's replies, without tool calls, tool output or reasoning. Through a pipe, it prints them.
 
 The `action` setting chooses which one Enter does when the picker opens, and what `--latest` and `--select-1` do.
 
 ## In scripts and pipes
 
-When acd's output goes to a pipe or a file, it prints what Enter would give rather than doing it, as the last column of the table above shows: a directory, the command that resumes the session, the conversation or the ID. So `cd "$(acd)"` goes to a directory, `$(acd -r -L)` gives the command rather than running the agent, and `acd --read | less` pages the conversation. `-P`/`--print` does the same on a terminal. With the shell function installed, `$(acd ...)` works the same way.
+When ayyceedee's output goes to a pipe or a file, it prints what Enter would give rather than doing it, as the last column of the table above shows: a directory, the command that resumes the session, the conversation or the ID. So `cd "$(acd)"` goes to a directory, `$(acd -r -L)` gives the command rather than running the agent, and `acd --read | less` pages the conversation. `-P`/`--print` does the same on a terminal. With the shell function installed, `$(acd ...)` works the same way.
 
 The picker still shows when the output goes elsewhere, drawn on the terminal; `--latest`, `--select-1`, `--list` and `--json` need no terminal at all.
 
@@ -89,7 +89,7 @@ acd --json | jq -r 'select(.running) | .id'   # the sessions open now
 
 ## Copying
 
-Copying uses `pbcopy` on macOS, `clip.exe` on Windows and in WSL, and `wl-copy`, `xclip` or `xsel` on Linux. Without those, as over ssh, acd asks the terminal to copy with an OSC 52 escape sequence. Most terminals allow that; tmux allows it with `set -g set-clipboard on`.
+Copying uses `pbcopy` on macOS, `clip.exe` on Windows and in WSL, and `wl-copy`, `xclip` or `xsel` on Linux. Without those, as over ssh, ayyceedee asks the terminal to copy with an OSC 52 escape sequence. Most terminals allow that; tmux allows it with `set -g set-clipboard on`.
 
 ## Matching
 
@@ -103,7 +103,7 @@ A word in lower case matches either case, and a word with a capital letter match
 
 `-m`/`--messages`, or Ctrl-S in the picker, looks for the query in what was said in each session as well: your prompts and the agents' replies. Each word must appear exactly, either there or in what the picker shows. A session found by what was said shows the message that matched, and `--list` and `--json` show it too.
 
-The first search reads every transcript, which for a few gigabytes of them takes a second or two. acd keeps the text in a cache, readable only by you, and after that reads only the transcripts that have changed. It is in `~/.cache/acd/messages`, `~/Library/Caches/acd/messages` on macOS or `%LOCALAPPDATA%\acd\messages` on Windows. Delete it whenever you like, or turn it off with `cache = false`.
+The first search reads every transcript, which for a few gigabytes of them takes a second or two. ayyceedee keeps the text in a cache, readable only by you, and after that reads only the transcripts that have changed. It is in `~/.cache/ayyceedee/messages`, `~/Library/Caches/ayyceedee/messages` on macOS or `%LOCALAPPDATA%\ayyceedee\messages` on Windows. Delete it whenever you like, or turn it off with `cache = false`.
 
 ## Times
 
@@ -117,7 +117,7 @@ A session counts if it was active at some point in the range: `--since` keeps se
 
 ## Settings
 
-acd reads `config.toml` in `$XDG_CONFIG_HOME/acd`, which is `~/.config/acd` unless you've moved it, or `%APPDATA%\acd` on Windows. `ACD_CONFIG` names another file.
+ayyceedee reads `config.toml` in `$XDG_CONFIG_HOME/ayyceedee`, which is `~/.config/ayyceedee` unless you've moved it, or `%APPDATA%\ayyceedee` on Windows. `ACD_CONFIG` names another file.
 
 ```sh
 acd config --edit      # open it in $VISUAL or $EDITOR, creating it first if it isn't there
@@ -126,7 +126,7 @@ acd config --path      # where it is
 acd config             # print a file with every setting commented out
 ```
 
-Created by acd, it has every setting commented out:
+Created by ayyceedee, it has every setting commented out:
 
 ```toml
 # What enter does in the picker at first, and what --latest does: files, state, cwd,
@@ -175,8 +175,8 @@ With Nerd Font icons, Claude, Codex and Copilot get their own, which are in Nerd
 No terminal tells programs which font it uses, so `icons = "auto"`, the default, guesses, using the [has-nerd-font](https://github.com/sargunv/has-nerd-font) library:
 
 1. `NERD_FONT=1` or `NERD_FONT=0` in the environment settles it.
-2. Ghostty, WezTerm, kitty and a few others have Nerd Font symbols built in, so they get icons, though an older version of one may lack the Claude and OpenAI icons. acd knows them by `TERM_PROGRAM` or `TERM`, and in tmux it asks tmux which terminal it is running in.
-3. Otherwise, over SSH, acd can't tell, and shows names.
+2. Ghostty, WezTerm, kitty and a few others have Nerd Font symbols built in, so they get icons, though an older version of one may lack the Claude and OpenAI icons. ayyceedee knows them by `TERM_PROGRAM` or `TERM`, and in tmux it asks tmux which terminal it is running in.
+3. Otherwise, over SSH, ayyceedee can't tell, and shows names.
 4. For Alacritty, iTerm2, Terminal.app, VS Code and Zed, it reads the terminal's settings for the font, and checks whether the font's name says it is a Nerd Font.
 5. In any other terminal, it shows names.
 
@@ -204,7 +204,7 @@ With `icons = "unicode"`, each agent gets a symbol that most fonts have: ✻ Cla
 | `--read` | show the chosen session's conversation |
 | `--id` | print the chosen session's ID |
 | `-c`, `--copy` | copy instead: the directory, or the resume command, conversation or ID |
-| `-P`, `--print` | print that instead, as acd does when its output goes to a pipe or a file |
+| `-P`, `--print` | print that instead, as ayyceedee does when its output goes to a pipe or a file |
 | `-n`, `--limit N` | at most N sessions |
 | `--height HEIGHT` | sessions in the picker, or a percentage of the terminal (`ACD_HEIGHT`) |
 
@@ -214,9 +214,9 @@ An empty `ACD_*` variable counts as unset.
 |---|---|
 | `acd init SHELL` | print the shell function; without SHELL, say how to add it to the shell you're in; `--install` adds it |
 | `acd completions SHELL` | print a completion script |
-| `acd agents` | list the agents, where acd looks for their sessions and what it found |
+| `acd agents` | list the agents, where ayyceedee looks for their sessions and what it found |
 | `acd config` | print a config file to start from; `--create`, `--edit` and `--path` for yours |
 
 ## Exit status
 
-acd exits with 0 when it has done what was asked, 1 when no session matched, 2 for an error, and 130 when the picker is cancelled. After resuming a session, it exits with the agent's status.
+ayyceedee exits with 0 when it has done what was asked, 1 when no session matched, 2 for an error, and 130 when the picker is cancelled. After resuming a session, it exits with the agent's status.

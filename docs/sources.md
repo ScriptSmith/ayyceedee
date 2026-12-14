@@ -1,4 +1,4 @@
-# Sources for acd's agent assumptions
+# Sources for ayyceedee's agent assumptions
 
 Checked on 2026-12-14. Each claim links to an official docs page, a changelog, or source code at a fixed commit; the commit or version is named in the section's "Checked against" line. For the closed-source agents (Claude Code, GitHub Copilot CLI, Cursor CLI, Factory Droid, Kiro CLI), claims the docs don't cover cite the shipped package or binary by version and quote the string found there. Those packages were only searched as text, never run. A claim that starts with "Unverified:" has no citable source.
 

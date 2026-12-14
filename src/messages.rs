@@ -468,7 +468,7 @@ impl Cache {
         } else {
             util::env_dir("XDG_CACHE_HOME").unwrap_or_else(|| util::home().join(".cache"))
         };
-        Some(base.join("acd").join("messages"))
+        Some(base.join("ayyceedee").join("messages"))
     }
 
     /// Entries are "F <length> <modified> <lines> <path>" and then that many lines.

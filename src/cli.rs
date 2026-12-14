@@ -8,7 +8,7 @@ use crate::shell::Shell;
 use crate::when::When;
 
 const SHORT_HELP: &str = "\
-Setup: add acd's function to your shell, so that it can change the shell's directory.
+Setup: add the acd function to your shell, so that it can change the shell's directory.
 `acd init --install` adds it, and `acd init` says how to add it yourself, as in
 eval \"$(acd init zsh)\" in ~/.zshrc.
 
@@ -17,15 +17,15 @@ copy, ctrl-/ to preview the conversation, ctrl-s to search what was said too, es
 
 acd --help says more: actions, keys, matching, times, agents, settings and examples.";
 
-const LONG_HELP: &str = r#"Setup: a program can't change its shell's directory, so add acd's function to your shell:
+const LONG_HELP: &str = r#"Setup: a program can't change its shell's directory, so add the acd function to your shell:
   bash        eval "$(acd init bash)"         in ~/.bashrc
   zsh         eval "$(acd init zsh)"          in ~/.zshrc
   fish        acd init fish | source          in ~/.config/fish/config.fish
   nushell     acd init nushell | save -f ~/.config/nushell/acd.nu, then source it in config.nu
   powershell  acd init powershell | Out-String | Invoke-Expression    in $PROFILE
   posix       eval "$(acd init posix)"        for dash, ksh and other POSIX shells
-acd init --install adds the line for the shell you're in. Without the function, acd prints
-the directory, for cd "$(acd)". acd completions SHELL prints completions for bash, zsh,
+acd init --install adds the line for the shell you're in. Without the function, ayyceedee
+prints the directory, for cd "$(acd)". acd completions SHELL prints completions for bash, zsh,
 fish, elvish or powershell, to save where your shell loads them.
 
 What enter does (--to, --resume, --read, --id; tab and shift-tab in the picker):
@@ -37,7 +37,7 @@ What enter does (--to, --resume, --read, --id; tab and shift-tab in the picker):
             the agent exits
   read      show the session's conversation in your pager
   id        print the session's ID
-With --copy, or ctrl-y in the picker, acd copies what enter would give instead: the
+With --copy, or ctrl-y in the picker, ayyceedee copies what enter would give instead: the
 directory, the command that resumes the session, the conversation, or the ID. With --print,
 or when its output goes to a pipe or a file, it prints that instead.
 
@@ -85,16 +85,16 @@ Through a pipe, --list prints a line for each session with these fields separate
 agent, ID, when it was last active, the directory for --to, title, and with --messages what
 was said that matched. --json gives every field.
 
-acd exits with 1 when no session matches, 2 for an error, 130 when the picker is cancelled,
-and after --resume with the agent's status.
+ayyceedee exits with 1 when no session matches, 2 for an error, 130 when the picker is
+cancelled, and after --resume with the agent's status.
 
-Searching messages keeps a copy of their text in ~/.cache/acd/messages, readable only by you,
-so that it needn't read unchanged transcripts again.
+Searching messages keeps a copy of their text in ~/.cache/ayyceedee/messages, readable only by
+you, so that it needn't read unchanged transcripts again.
 
-Settings: ~/.config/acd/config.toml, or the file $ACD_CONFIG names, can set what enter does at
-first, the agents, the picker's height, the preview, the mouse, icons for agents, the marks
-for open sessions, message search and its cache, and the commands that resume sessions. acd
-config --create makes it with every setting commented out, and acd config --edit opens it.
+Settings: ~/.config/ayyceedee/config.toml, or the file $ACD_CONFIG names, can set what enter
+does at first, the agents, the picker's height, the preview, the mouse, icons for agents, the
+marks for open sessions, message search and its cache, and the commands that resume sessions.
+acd config --create makes it with every setting commented out, and acd config --edit opens it.
 Options and ACD_* variables come before it.
 
 Examples:
@@ -117,7 +117,7 @@ Examples:
     version,
     about = "cd into your coding agents' sessions: their scratch, state and working directories",
     long_about = "cd into your coding agents' sessions: their scratch, state and working directories.\n\n\
-        acd lists the sessions of Claude Code, Codex, GitHub Copilot CLI, OpenCode, Gemini CLI, \
+        ayyceedee lists the sessions of Claude Code, Codex, GitHub Copilot CLI, OpenCode, Gemini CLI, \
         Qwen Code, Goose, Cursor CLI, Crush, Factory Droid, Pi and Kiro CLI on this machine, \
         newest first. Choose one to go to one of its directories, resume it in its agent, or \
         read its conversation.",
@@ -136,15 +136,15 @@ pub struct Cli {
 
 #[derive(Subcommand, Debug)]
 pub enum Command {
-    /// Print the shell function that lets acd change your shell's directory, or add it to your
-    /// shell's startup file
+    /// Print the shell function that lets ayyceedee change your shell's directory, or add it to
+    /// your shell's startup file
     Init(Init),
     /// Print a completion script for a shell
     Completions {
         #[arg(value_enum)]
         shell: clap_complete::Shell,
     },
-    /// List the agents acd knows, where they keep their sessions and how many there are here
+    /// List the agents ayyceedee knows, where they keep their sessions and how many there are here
     Agents,
     /// Print a config file with every setting commented out, or create or edit yours
     Config(ConfigCommand),
@@ -153,7 +153,7 @@ pub enum Command {
 #[derive(Args, Debug)]
 #[command(after_help = "With none of these, acd config prints a file with every setting commented out.")]
 pub struct ConfigCommand {
-    /// Print where acd looks for its config file
+    /// Print where ayyceedee looks for its config file
     #[arg(long, conflicts_with_all = ["create", "edit"])]
     pub path: bool,
 
@@ -170,8 +170,8 @@ pub struct ConfigCommand {
 #[derive(Args, Debug)]
 #[command(after_help = crate::shell::SETUP)]
 pub struct Init {
-    /// The shell to print the function for. Without it, acd says what to add to the startup
-    /// file of the shell it was run from
+    /// The shell to print the function for. Without it, ayyceedee says what to add to the
+    /// startup file of the shell it was run from
     #[arg(value_enum)]
     pub shell: Option<Shell>,
 
@@ -269,8 +269,8 @@ pub struct Pick {
     #[arg(short, long, conflicts_with_all = ["list", "json"])]
     pub copy: bool,
 
-    /// Print what --copy would copy, instead of going there or doing it. acd does this anyway
-    /// when its output goes to a pipe or a file, as in $(acd -r)
+    /// Print what --copy would copy, instead of going there or doing it. ayyceedee does this
+    /// anyway when its output goes to a pipe or a file, as in $(acd -r)
     #[arg(short = 'P', long, conflicts_with_all = ["list", "json", "copy"])]
     pub print: bool,
 

@@ -1,4 +1,4 @@
-# How acd works
+# How ayyceedee works
 
 ## Where it looks
 
@@ -19,7 +19,7 @@
 
 `acd agents` shows where it looks on this machine, how many sessions it found and whether each agent is installed.
 
-acd follows the environment variables that move these directories, such as `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_TMPDIR`, `CODEX_HOME`, `COPILOT_HOME`, `XDG_DATA_HOME`, `GEMINI_CLI_HOME`, `QWEN_HOME`, `GOOSE_PATH_ROOT`, `CURSOR_CONFIG_DIR`, `CRUSH_GLOBAL_DATA`, `FACTORY_HOME_OVERRIDE`, `PI_CODING_AGENT_DIR` and `KIRO_HOME`.
+ayyceedee follows the environment variables that move these directories, such as `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_TMPDIR`, `CODEX_HOME`, `COPILOT_HOME`, `XDG_DATA_HOME`, `GEMINI_CLI_HOME`, `QWEN_HOME`, `GOOSE_PATH_ROOT`, `CURSOR_CONFIG_DIR`, `CRUSH_GLOBAL_DATA`, `FACTORY_HOME_OVERRIDE`, `PI_CODING_AGENT_DIR` and `KIRO_HOME`.
 
 It leaves out subagent sessions, sessions an agent has archived, and sessions that were closed before anything was asked.
 
@@ -27,7 +27,7 @@ It leaves out subagent sessions, sessions an agent has archived, and sessions th
 
 ## Claude Code's scratchpads
 
-Claude Code names a session's scratchpad directory after the first eight bytes of the SHA-256 of its session ID, read as a big-endian number, modulo 10<sup>12</sup>. Its documentation doesn't say so; this was worked out from sessions and checked against them. Older versions used `<project>/<id>/scratchpad`, and acd uses that one when it exists.
+Claude Code names a session's scratchpad directory after the first eight bytes of the SHA-256 of its session ID, read as a big-endian number, modulo 10<sup>12</sup>. Its documentation doesn't say so; this was worked out from sessions and checked against them. Older versions used `<project>/<id>/scratchpad`, and ayyceedee uses that one when it exists.
 
 `<tmp>` is `$CLAUDE_CODE_TMPDIR`, or else `/tmp` on macOS and the system's temporary directory elsewhere (`$TMPDIR` on Linux, `%TEMP%` on Windows).
 
@@ -35,38 +35,38 @@ Claude Code keeps scratchpads only for sessions signed in to claude.ai or the An
 
 ## Which sessions are open
 
-Each Claude Code process keeps a file named after its process ID in `~/.claude/sessions/`, with the ID of its session and whether it is busy or idle. acd marks those sessions ● working or ○ waiting for you, if the process is still running. On Linux it also checks that the process started when the file says, so that a later process given the same ID doesn't count.
+Each Claude Code process keeps a file named after its process ID in `~/.claude/sessions/`, with the ID of its session and whether it is busy or idle. ayyceedee marks those sessions ● working or ○ waiting for you, if the process is still running. On Linux it also checks that the process started when the file says, so that a later process given the same ID doesn't count.
 
-While Copilot has a session open, it keeps an `inuse.<pid>.lock` file in the session's directory. acd marks the session ◎ open if that process is running. Copilot doesn't say there whether it is working.
+While Copilot has a session open, it keeps an `inuse.<pid>.lock` file in the session's directory. ayyceedee marks the session ◎ open if that process is running. Copilot doesn't say there whether it is working.
 
-The other agents leave nothing that says a session is open, so their sessions get no mark. acd can't tell which processes are running on Windows, so it marks none there.
+The other agents leave nothing that says a session is open, so their sessions get no mark. ayyceedee can't tell which processes are running on Windows, so it marks none there.
 
 ## What it reads and writes
 
-acd opens the agents' files and databases read-only. It writes only:
+ayyceedee opens the agents' files and databases read-only. It writes only:
 
 - the scratch directory it makes when you choose one that doesn't exist yet, private to you
 - the cache of message text
 - the clipboard, when you ask it to copy
 - your shell's startup file, and for nushell `acd.nu` beside config.nu, when you run `acd init --install`
 
-For titles and for what was said, acd reads the same records the agents write. It takes your prompts and the agents' replies, and leaves out tool calls, tool output, reasoning, system and hook messages, and subagents' messages.
+For titles and for what was said, ayyceedee reads the same records the agents write. It takes your prompts and the agents' replies, and leaves out tool calls, tool output, reasoning, system and hook messages, and subagents' messages.
 
 ## The message cache
 
-Searching what was said reads every transcript the first time. acd keeps the text it found, with each transcript's size and modification time, in one file:
+Searching what was said reads every transcript the first time. ayyceedee keeps the text it found, with each transcript's size and modification time, in one file:
 
-- `~/.cache/acd/messages`, or `$XDG_CACHE_HOME/acd/messages`, on Linux
-- `~/Library/Caches/acd/messages` on macOS
-- `%LOCALAPPDATA%\acd\messages` on Windows
+- `~/.cache/ayyceedee/messages`, or `$XDG_CACHE_HOME/ayyceedee/messages`, on Linux
+- `~/Library/Caches/ayyceedee/messages` on macOS
+- `%LOCALAPPDATA%\ayyceedee\messages` on Windows
 
-The next search reads only the transcripts whose size or time has changed, and drops those that are gone. The directory is readable only by you, and so is the file, since it holds a copy of what was said. acd writes a new file and renames it over the old one, so two searches at once can't leave it half written. Sessions kept in databases (OpenCode, Goose and Crush) are read from the database each time.
+The next search reads only the transcripts whose size or time has changed, and drops those that are gone. The directory is readable only by you, and so is the file, since it holds a copy of what was said. ayyceedee writes a new file and renames it over the old one, so two searches at once can't leave it half written. Sessions kept in databases (OpenCode, Goose and Crush) are read from the database each time.
 
 `cache = false` in the config file turns the cache off.
 
 ## The shell function
 
-The function makes a temporary file and runs the `acd` program with `ACD_CD_FILE` naming it. When you choose a directory, acd writes it to the file, and the function changes to it once acd exits. acd keeps `ACD_CD_FILE` from the programs it runs, such as an agent it resumes or your pager.
+The function makes a temporary file and runs the `acd` program with `ACD_CD_FILE` naming it. When you choose a directory, the program writes it to the file, and the function changes to it once the program exits. ayyceedee keeps `ACD_CD_FILE` from the programs it runs, such as an agent it resumes or your pager.
 
 When the function's output is captured or redirected, it runs the program without the variable, so the program prints the directory instead.
 
@@ -74,8 +74,8 @@ When stdout is not a terminal, the picker draws on `/dev/tty`, so `dir=$(acd)` s
 
 ## Resuming
 
-acd runs the agent with the session's working directory as its own, and waits for it. While it waits, Ctrl-C and Ctrl-\ go to the agent: acd catches them and carries on waiting, as a shell does, and the agent starts with the usual handling. When the agent exits, acd passes on its exit status, or 128 plus the signal that ended it, and the shell function goes to that directory.
+ayyceedee runs the agent with the session's working directory as its own, and waits for it. While it waits, Ctrl-C and Ctrl-\ go to the agent: ayyceedee catches them and carries on waiting, as a shell does, and the agent starts with the usual handling. When the agent exits, ayyceedee passes on its exit status, or 128 plus the signal that ended it, and the shell function goes to that directory.
 
 ## Icons
 
-To guess whether the terminal has a Nerd Font, acd passes its environment to the [has-nerd-font](https://github.com/sargunv/has-nerd-font) library, which may read the settings of Alacritty, iTerm2, Terminal.app, VS Code or Zed to find the font. Inside tmux, the environment names tmux and not the terminal, so acd first asks tmux, with `tmux display-message`, which terminal its client is in, and passes that on. This happens once, when the picker starts, and only with `icons = "auto"`.
+To guess whether the terminal has a Nerd Font, ayyceedee passes its environment to the [has-nerd-font](https://github.com/sargunv/has-nerd-font) library, which may read the settings of Alacritty, iTerm2, Terminal.app, VS Code or Zed to find the font. Inside tmux, the environment names tmux and not the terminal, so ayyceedee first asks tmux, with `tmux display-message`, which terminal its client is in, and passes that on. This happens once, when the picker starts, and only with `icons = "auto"`.
