@@ -595,9 +595,8 @@ impl<'a> Picker<'a> {
             self.draw_preview(f, pane);
         }
 
-        // What enter does, just below the sessions, or at the bottom when the preview is shown.
-        let below = if pane.is_some() { list.height } else { shown.len() as u16 };
-        let footer = Rect { y: list.y + below, height: 1, ..area };
+        // What enter does, at the bottom, however few sessions are shown.
+        let footer = Rect { y: list.bottom(), height: 1, ..area };
         let line = self.footer(area.width as usize);
         f.render_widget(line, footer);
     }
@@ -1244,6 +1243,36 @@ mod tests {
         assert_eq!((picker.selected, picker.preview.scroll), (6, 3));
         picker.mouse(mouse(MouseEventKind::ScrollDown, 5, 5));
         assert_eq!(picker.selected, 7);
+    }
+
+    #[test]
+    fn keeps_the_footer_at_the_bottom() {
+        use ratatui::backend::TestBackend;
+        let sessions: Vec<Session> = (0..30)
+            .map(|n| {
+                let session = Session::new(Agent::Codex, format!("s{n}"), Timestamp::UNIX_EPOCH, "/nowhere".into());
+                session.title(&format!("task {n}"))
+            })
+            .collect();
+        let options = Options {
+            action: Action::Id,
+            deep: false,
+            limit: None,
+            height: Height::default(),
+            icons: Icons::None,
+            status: false,
+            preview: false,
+            mouse: false,
+        };
+        let mut picker = Picker::new(&sessions, "task 17", &options);
+        assert_eq!(picker.visible, vec![17]);
+        let mut term = Terminal::new(TestBackend::new(80, 12)).unwrap();
+        term.draw(|f| picker.draw(f)).unwrap();
+        let buffer = term.backend().buffer();
+        let row = |y| (0..80).map(|x| buffer[(x, y)].symbol()).collect::<String>();
+        assert!(row(1).contains("task 17"));
+        assert!(row(2).trim().is_empty());
+        assert!(row(11).starts_with(" files  state  cwd  resume  read  id  s17"));
     }
 
     #[test]
