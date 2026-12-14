@@ -1,13 +1,19 @@
 [package]
-name = "acd"
+name = "ayyceedee"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 description = "cd into the scratch, artifact and state directories of your coding agents' sessions"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/ScriptSmith/ayyceedee"
 readme = "README.md"
 keywords = ["cd", "claude", "codex", "copilot", "opencode"]
 categories = ["command-line-utilities", "development-tools"]
+exclude = ["/.github", "/packaging", "/target", "/dist", "/install.sh"]
+
+[[bin]]
+name = "acd"
+path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4.6", default-features = false, features = ["std", "derive", "env", "help", "usage", "error-context", "suggestions", "wrap_help", "color"] }

@@ -341,7 +341,11 @@ fn crush() {
     );
     d.write(
         "global/projects.json",
-        &format!(r#"{{"projects":[{{"path":"{}","data_dir":".crush","last_accessed":"2026-12-14T00:00:00Z"}},{{"path":"/missing"}}]}}"#, project.display()),
+        &serde_json::json!({"projects": [
+            {"path": project, "data_dir": ".crush", "last_accessed": "2026-12-14T00:00:00Z"},
+            {"path": "/missing"},
+        ]})
+        .to_string(),
     );
     let sessions = crush::scan_in(&d.0.join("global"));
     assert_eq!(sessions.len(), 1, "{sessions:#?}");

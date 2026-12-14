@@ -1,0 +1,27 @@
+{
+  "name": "ayyceedee",
+  "version": "0.0.0",
+  "description": "cd into the scratch, artifact and state directories of your coding agents' sessions",
+  "keywords": ["cd", "claude", "codex", "copilot", "opencode"],
+  "homepage": "https://github.com/ScriptSmith/ayyceedee",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ScriptSmith/ayyceedee.git"
+  },
+  "license": "MIT OR Apache-2.0",
+  "bin": {
+    "acd": "acd.js",
+    "ayyceedee": "acd.js"
+  },
+  "files": [
+    "acd.js",
+    "acd-x86_64",
+    "acd-aarch64",
+    "acd-armv7",
+    "acd-macos-aarch64",
+    "acd-macos-x86_64",
+    "acd-windows-x86_64.exe",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ]
+}

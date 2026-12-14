@@ -15,6 +15,7 @@ jobs:
           components: clippy, rustfmt
           targets: x86_64-unknown-linux-musl
       - run: sudo apt-get install -y musl-tools zsh fish
+      - run: shellcheck install.sh packaging/build.sh
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test

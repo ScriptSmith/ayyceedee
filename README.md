@@ -30,11 +30,41 @@ acd agents                   # where acd looks, and what it found
 
 ## Install
 
-From a clone of this repository:
+```sh
+curl -fsSL https://raw.githubusercontent.com/ScriptSmith/ayyceedee/main/install.sh | sh
+```
+
+To run it from npm or PyPI without installing it:
 
 ```sh
-cargo install --path .
+npx ayyceedee
 ```
+
+```sh
+uvx ayyceedee
+```
+
+To install it from there, or from crates.io:
+
+```sh
+npm install -g ayyceedee
+```
+
+```sh
+uv tool install ayyceedee
+```
+
+```sh
+pipx install ayyceedee
+```
+
+```sh
+cargo install ayyceedee
+```
+
+The packages are called ayyceedee because acd is taken. Each one installs the `acd` command, and the npm and PyPI packages also install it as `ayyceedee` ([details](docs/install.md)).
+
+You can also download acd from the [latest release](https://github.com/ScriptSmith/ayyceedee/releases/latest).
 
 Then add acd's function to your shell. A program can't change its shell's directory, so `acd` in your shell is a function that runs the program and goes where it says. `acd init` prints the line for the shell you run it in:
 

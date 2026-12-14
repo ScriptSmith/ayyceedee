@@ -1,0 +1,219 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  ZIGLANG_VERSION: "0.16.0"
+  CARGO_ZIGBUILD_VERSION: "0.24.1"
+  TARGETS: >-
+    x86_64:x86_64-unknown-linux-musl
+    aarch64:aarch64-unknown-linux-musl
+    armv7:armv7-unknown-linux-musleabihf
+
+jobs:
+  # A tag that doesn't match Cargo.toml stops here, before anything is built or released.
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag against Cargo.toml
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not match version $version in Cargo.toml"
+            exit 1
+          fi
+
+  linux:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl,aarch64-unknown-linux-musl,armv7-unknown-linux-musleabihf
+      - name: Install zig and cargo-zigbuild
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install --quiet "ziglang==$ZIGLANG_VERSION" "cargo-zigbuild==$CARGO_ZIGBUILD_VERSION"
+          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
+      - run: cargo test
+      - name: Build
+        run: |
+          mkdir -p out
+          for t in $TARGETS; do
+            cargo zigbuild --release --target "${t#*:}"
+            cp "target/${t#*:}/release/acd" "out/acd-${t%%:*}"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acd-linux
+          path: out/
+
+  macos:
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - run: cargo test
+      - name: Build
+        run: |
+          mkdir -p out
+          for arch in aarch64 x86_64; do
+            cargo build --release --target "$arch-apple-darwin"
+            cp "target/$arch-apple-darwin/release/acd" "out/acd-macos-$arch"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acd-macos
+          path: out/
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
+      - name: Build
+        shell: bash
+        env:
+          # Links the C runtime in, so the build needs no Visual C++ redistributable.
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release
+          mkdir -p out
+          cp target/release/acd.exe out/acd-windows-x86_64.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acd-windows
+          path: out/
+
+  # npm and PyPI get one package each, with the six acd builds and a launcher that runs the one
+  # for its system. Both install the command as acd and as ayyceedee, the name npx and uvx run.
+  packages:
+    needs: [linux, macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: acd-*
+          path: dist
+          merge-multiple: true
+      - run: packaging/build.sh "${GITHUB_REF_NAME#v}" dist packages
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm
+          path: packages/npm/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pypi
+          path: packages/pypi/
+
+  release:
+    needs: [linux, macos, windows, packages]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: acd-*
+          path: dist
+          merge-multiple: true
+      - name: Package
+        run: |
+          cd dist
+          chmod +x acd-x86_64 acd-aarch64 acd-armv7 acd-macos-aarch64 acd-macos-x86_64
+          for build in x86_64:linux aarch64:linux armv7:linux aarch64:macos x86_64:macos x86_64:windows; do
+            arch=${build%%:*} os=${build#*:}
+            pkg=acd-$arch-$os
+            mkdir -p "$pkg"
+            case $os in
+            linux) cp "acd-$arch" "$pkg/acd" ;;
+            macos) cp "acd-macos-$arch" "$pkg/acd" ;;
+            windows) cp "acd-windows-$arch.exe" "$pkg/acd.exe" ;;
+            esac
+            cp -r ../README.md ../docs ../LICENSE-MIT ../LICENSE-APACHE "$pkg/"
+            case $os in
+            windows) zip -qr "$pkg.zip" "$pkg" ;;
+            *) tar -czf "$pkg.tar.gz" "$pkg" ;;
+            esac
+          done
+          sha256sum acd-*-linux.tar.gz acd-*-macos.tar.gz acd-x86_64-windows.zip > SHA256SUMS
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes \
+            acd-*-linux.tar.gz acd-*-macos.tar.gz acd-x86_64-windows.zip SHA256SUMS
+
+  # The crate is ayyceedee, since acd is taken on PyPI and npm, and it installs the command acd.
+  # One-time setup: crates.io adds trusted publishers only to crates that exist, so this job fails
+  # on the first release, and that version goes up by hand from a checkout of the tag
+  # (cargo login, then cargo publish). Then add a trusted publisher in the crate's settings on
+  # crates.io for ScriptSmith/ayyceedee, workflow release.yml and environment crates-io.
+  crates-io:
+    needs: release
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - run: cargo publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  # One-time setup: npm adds trusted publishers only to packages that exist, so this job fails on
+  # the first release, and that version goes up by hand from the run's npm artifact
+  # (gh run download RUN -n npm, then npm publish ./ayyceedee-VERSION.tgz). Shortly before the
+  # next tag, add a trusted publisher in the package's settings on npmjs.com for
+  # ScriptSmith/ayyceedee, workflow release.yml and environment npm, allowing npm publish. One
+  # that no publish uses within 2 days expires.
+  npm:
+    needs: release
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm
+      # Trusted publishing needs npm 11.5.1 or later, which Node 24 includes.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: npm publish "./ayyceedee-${GITHUB_REF_NAME#v}.tgz"
+
+  # One-time setup: under Publishing in the PyPI account settings, add a pending trusted publisher
+  # for the project ayyceedee, ScriptSmith/ayyceedee, workflow release.yml and environment pypi.
+  # The first upload creates the project, so nothing goes up by hand.
+  pypi:
+    needs: release
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pypi
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

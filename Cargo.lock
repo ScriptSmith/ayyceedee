@@ -3,25 +3,6 @@
 version = 4
 
 [[package]]
-name = "acd"
-version = "0.1.0"
-dependencies = [
- "clap",
- "clap_complete",
- "has-nerd-font",
- "jiff",
- "libc",
- "memchr",
- "nucleo-matcher",
- "ratatui",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "toml",
-]
-
-[[package]]
 name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -100,6 +81,25 @@ name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
+
+[[package]]
+name = "ayyceedee"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "clap_complete",
+ "has-nerd-font",
+ "jiff",
+ "libc",
+ "memchr",
+ "nucleo-matcher",
+ "ratatui",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "toml",
+]
 
 [[package]]
 name = "base64"
