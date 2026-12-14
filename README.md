@@ -1,10 +1,12 @@
 <p align="center"><img src="docs/logo.svg" alt="A magnifying glass finding one folder among several sleeping ones" width="160"></p>
 
-# ayyceedee: agent cd
+# ayyceedee: cd into agent sessions
 
-ayyceedee lists the sessions your coding agents have on this machine and takes you to the one you pick: its scratch or artifact directory, the agent's records of it, or the directory it ran in. It can also resume the session in its agent, show you its conversation, or copy its ID.
+The `acd` shell alias lists every coding agent session on this machine and lets you change to its scratch / artifact directory. For each session you can also change to the directory it ran in, resume it in its agent, read its conversation, or copy its ID.
 
 It knows Claude Code, Codex CLI, GitHub Copilot CLI, OpenCode, Gemini CLI, Qwen Code, Goose, Cursor CLI, Crush, Factory Droid, Pi and Kiro CLI.
+
+![acd lists sessions from several agents, filters them to a Claude Code session and previews its conversation, goes to its scratchpad, then searches what was said for "webhook" and goes to the directory a Codex session ran in](docs/demo.svg)
 
 ```sh
 acd                          # pick a session, go to its scratch directory
@@ -18,7 +20,7 @@ acd --read                   # pick a session and read its conversation
 acd --id -c -L -a codex      # copy the ID of the newest Codex session
 acd -l -s monday             # list this week's sessions
 acd -l | cut -f2             # the IDs of all the sessions
-acd agents                   # where acd looks, and what it found
+acd agents                   # where ayyceedee looks, and what it found
 ```
 
 ## Use cases
@@ -64,9 +66,9 @@ cargo install ayyceedee
 
 Each package installs the `acd` command, and the npm and PyPI packages also install it as `ayyceedee` ([details](docs/install.md)).
 
-You can also download acd from the [latest release](https://github.com/ScriptSmith/ayyceedee/releases/latest).
+You can also download ayyceedee from the [latest release](https://github.com/ScriptSmith/ayyceedee/releases/latest).
 
-Then add acd's function to your shell. A program can't change its shell's directory, so `acd` in your shell is a function that runs the program and goes where it says. The install script adds it to your login shell's startup file when it can. Otherwise, run:
+Then add the `acd` function to your shell. A program can't change its shell's directory, so `acd` in your shell is a function that runs the program and goes where it says. The install script adds it to your login shell's startup file when it can. Otherwise, run:
 
 ```sh
 acd init --install
@@ -83,13 +85,13 @@ acd init powershell | Out-String | Invoke-Expression          # $PROFILE
 eval "$(acd init posix)"                                      # dash, ksh and other POSIX shells
 ```
 
-Without the function, acd prints the directory instead, so `cd "$(acd)"` works too. [docs/usage.md](docs/usage.md#setup) covers completions and naming the function something else.
+Without the function, ayyceedee prints the directory instead, so `cd "$(acd)"` works too. [docs/usage.md](docs/usage.md#setup) covers completions and naming the function something else.
 
 ## Getting started
 
 Run `acd`. It lists sessions newest first; type to filter them, as in fzf. Enter takes you to the session's scratch or artifact directory, or for agents that keep none, the directory it ran in. ● marks a session its agent is working on now, and ○ one that is waiting for you.
 
-The line below the list shows what Enter will do. Tab and Shift-Tab change it:
+The line at the bottom shows what Enter will do. Tab and Shift-Tab change it:
 
 - `files`: the session's scratch or artifact directory
 - `state`: where the agent keeps the session's transcript and other records
@@ -102,7 +104,7 @@ Ctrl-R resumes the selected session, Ctrl-Y copies what Enter would give (the di
 
 ## In scripts
 
-acd works as a plain command too. When its output goes to a pipe or a file, it prints what Enter would give rather than doing it: the directory, the command that resumes the session, the conversation or the ID. `--print` does the same on a terminal. Through a pipe, `--list` prints one session to a line with tab-separated fields, and `--json` prints every field as JSON lines.
+`acd` works as a plain command too. When its output goes to a pipe or a file, it prints what Enter would give rather than doing it: the directory, the command that resumes the session, the conversation or the ID. `--print` does the same on a terminal. Through a pipe, `--list` prints one session to a line with tab-separated fields, and `--json` prints every field as JSON lines.
 
 ```sh
 cd "$(acd -L -H)"                             # the newest session's scratch directory, here
@@ -115,7 +117,7 @@ acd --json -m webhook | jq -r .dir            # the directories of sessions that
 
 ## Settings
 
-ayyceedee reads `~/.config/acd/config.toml` (`%APPDATA%\acd\config.toml` on Windows) if there is one. It can set what Enter does at first, which agents to list, how many sessions the picker shows, whether the preview starts out shown, whether the picker takes the mouse, icons for agents, the marks for open sessions, message search and its cache, and the commands that resume sessions, such as `claude --resume {id} --permission-mode plan`.
+ayyceedee reads `~/.config/ayyceedee/config.toml` (`%APPDATA%\ayyceedee\config.toml` on Windows) if there is one. It can set what Enter does at first, which agents to list, how many sessions the picker shows, whether the preview starts out shown, whether the picker takes the mouse, icons for agents, the marks for open sessions, message search and its cache, and the commands that resume sessions, such as `claude --resume {id} --permission-mode plan`.
 
 ```sh
 acd config --edit      # open it in your editor, creating it with every setting commented out
@@ -124,7 +126,7 @@ acd config --edit      # open it in your editor, creating it with every setting 
 ## Documentation
 
 - [docs/usage.md](docs/usage.md): setup, the picker and its keys, actions and copying, matching, searching what was said, times, settings, every option and exit status.
-- [docs/how-it-works.md](docs/how-it-works.md): where each agent keeps its sessions, what acd reads and writes, the message cache, and the shell function.
+- [docs/how-it-works.md](docs/how-it-works.md): where each agent keeps its sessions, what ayyceedee reads and writes, the message cache, and the shell function.
 - [docs/sources.md](docs/sources.md): for each agent, the documentation or code that shows where it keeps its sessions and how it resumes them.
 
 ## License
