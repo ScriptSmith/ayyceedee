@@ -2,7 +2,7 @@
 
 ## Setup
 
-A program can't change its shell's directory, so `acd` in your shell is a function that runs the `acd` program and changes to the directory it chooses. Add it to your shell's startup file. `acd init` with no shell prints the line and the file for the shell you run it in:
+A program can't change its shell's directory, so `acd` in your shell is a function that runs the `acd` program and changes to the directory it chooses. `acd init --install` adds it to the startup file of the shell you run it in, and `acd init SHELL --install` to that shell's. To add it yourself, `acd init` with no shell prints the line and the file for the shell you run it in:
 
 ```sh
 eval "$(acd init zsh)"                                        # ~/.zshrc
@@ -14,6 +14,8 @@ eval "$(acd init posix)"                                      # dash, ksh and ot
 ```
 
 `--cmd NAME` names the function something else, as in `acd init zsh --cmd ad`.
+
+`--install` appends the line to the file above, creating it if it isn't there. It leaves the file as it is if a line in it already runs `acd init`, so running it twice adds one line. For zsh the file is in `$ZDOTDIR` when that is set, and for fish under `$XDG_CONFIG_HOME`. For nushell, acd asks `nu` for its config directory, saves the function there as `acd.nu`, and adds `source acd.nu` to config.nu. For PowerShell, it asks `pwsh`, or on Windows `powershell` without it, where `$PROFILE` is. For POSIX shells, it adds the line to the file `$ENV` names, and stops with an error when `ENV` is not set.
 
 Without the function, acd prints the directory, so `cd "$(acd)"` works too. In bash, zsh, fish and POSIX shells the function does the same when its output is captured, so `dir=$(acd -L)` works with it installed. In nushell, the function's output can't be piped.
 
@@ -210,7 +212,7 @@ An empty `ACD_*` variable counts as unset.
 
 | Command | |
 |---|---|
-| `acd init SHELL` | print the shell function; without SHELL, say how to add it to the shell you're in |
+| `acd init SHELL` | print the shell function; without SHELL, say how to add it to the shell you're in; `--install` adds it |
 | `acd completions SHELL` | print a completion script |
 | `acd agents` | list the agents, where acd looks for their sessions and what it found |
 | `acd config` | print a config file to start from; `--create`, `--edit` and `--path` for yours |

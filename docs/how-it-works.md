@@ -48,6 +48,7 @@ acd opens the agents' files and databases read-only. It writes only:
 - the scratch directory it makes when you choose one that doesn't exist yet, private to you
 - the cache of message text
 - the clipboard, when you ask it to copy
+- your shell's startup file, and for nushell `acd.nu` beside config.nu, when you run `acd init --install`
 
 For titles and for what was said, acd reads the same records the agents write. It takes your prompts and the agents' replies, and leaves out tool calls, tool output, reasoning, system and hook messages, and subagents' messages.
 

@@ -87,6 +87,14 @@ fn out(text: &str) {
 
 fn run(cli: Cli) -> Result<i32, String> {
     match cli.command {
+        Some(Command::Init(init)) if init.install => {
+            let shell = init
+                .shell
+                .or_else(shell::current)
+                .ok_or("found no shell to add the function to; name one, as in acd init zsh --install")?;
+            out(&shell::install(shell, &init.cmd)?);
+            Ok(0)
+        }
         Some(Command::Init(init)) => match init.shell {
             Some(shell) => {
                 out(&shell::init(shell, &init.cmd)?);
@@ -329,7 +337,7 @@ fn go(dir: &Path, cd_file: Option<&Path>, print: bool) -> Result<(), String> {
 
 /// How to set up the shell function. $SHELL is the login shell, which may not be this one.
 fn setup_hint() -> String {
-    "to have it do that, add its function to your shell, as acd init --help shows".into()
+    "to have it do that, add its function to your shell with acd init --install".into()
 }
 
 fn nothing_found(agents: &[Agent], none_at_all: bool, p: &Pick) -> String {

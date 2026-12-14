@@ -3,7 +3,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/ScriptSmith/ayyceedee/main/install.sh | sh
 #
 # ACD_VERSION picks a release (default: the latest), and ACD_PREFIX picks where it goes
-# (default: ~/.local, so acd lands in ~/.local/bin).
+# (default: ~/.local, so acd lands in ~/.local/bin). It then adds acd's shell function to the
+# startup file of your login shell, with acd init --install, unless ACD_NO_INIT is set.
 
 set -eu
 
@@ -71,11 +72,23 @@ main() {
 	mv -f "$tmp/$pkg/acd" "$bin/acd"
 
 	echo "Installed $("$bin/acd" --version) to $bin/acd"
+	# The shell function runs the acd it finds on the PATH.
 	case :$PATH: in
-	*:"$bin":*) ;;
+	*:"$bin":*) add_function ;;
 	*) echo "$bin is not in your PATH. Add it to your shell's startup file, for example:
-  export PATH=\"$bin:\$PATH\"" ;;
+  export PATH=\"$bin:\$PATH\"
+then run acd init --install to add the shell function that lets acd change your directory." ;;
 	esac
+}
+
+add_function() {
+	shell=${SHELL:-}
+	shell=${shell##*/}
+	if [ -z "${ACD_NO_INIT:-}" ]; then
+		case $shell in
+		bash | zsh | fish | nu | pwsh) "$bin/acd" init "$shell" --install && return ;;
+		esac
+	fi
 	echo "acd changes your shell's directory with a shell function. Run acd init to see how to add it."
 }
 

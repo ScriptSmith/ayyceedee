@@ -27,6 +27,14 @@ jobs:
             PATH=$bin:$PATH $sh -c ". <($bin/acd init $sh); acd --version; acd agents >/dev/null"
           done
           PATH=$bin:$PATH fish --no-config -c "$bin/acd init fish | source; acd --version"
+      - name: acd init --install
+        run: |
+          export HOME=$(mktemp -d) PATH=$PWD/target/x86_64-unknown-linux-musl/release:$PATH
+          for sh in bash zsh fish; do acd init $sh --install; acd init $sh --install; done
+          for f in ~/.bashrc ~/.zshrc ~/.config/fish/config.fish; do test "$(grep -c 'acd init' "$f")" = 1; done
+          bash -ic 'test "$(type -t acd)" = function'
+          zsh -ic 'test "$(whence -w acd)" = "acd: function"'
+          fish -c 'functions -q acd'
 
   other:
     strategy:

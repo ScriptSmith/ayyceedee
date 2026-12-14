@@ -9,7 +9,8 @@ use crate::when::When;
 
 const SHORT_HELP: &str = "\
 Setup: add acd's function to your shell, so that it can change the shell's directory.
-`acd init` says how, as in eval \"$(acd init zsh)\" in ~/.zshrc.
+`acd init --install` adds it, and `acd init` says how to add it yourself, as in
+eval \"$(acd init zsh)\" in ~/.zshrc.
 
 In the picker: type to filter, tab to choose what enter does, ctrl-r to resume, ctrl-y to
 copy, ctrl-/ to preview the conversation, ctrl-s to search what was said too, esc to cancel.
@@ -23,8 +24,9 @@ const LONG_HELP: &str = r#"Setup: a program can't change its shell's directory, 
   nushell     acd init nushell | save -f ~/.config/nushell/acd.nu, then source it in config.nu
   powershell  acd init powershell | Out-String | Invoke-Expression    in $PROFILE
   posix       eval "$(acd init posix)"        for dash, ksh and other POSIX shells
-Without it, acd prints the directory, for cd "$(acd)". acd completions SHELL prints
-completions for bash, zsh, fish, elvish or powershell, to save where your shell loads them.
+acd init --install adds the line for the shell you're in. Without the function, acd prints
+the directory, for cd "$(acd)". acd completions SHELL prints completions for bash, zsh,
+fish, elvish or powershell, to save where your shell loads them.
 
 What enter does (--to, --resume, --read, --id; tab and shift-tab in the picker):
   files     go to the session's scratch or artifact directory, made if it is missing; for
@@ -134,7 +136,8 @@ pub struct Cli {
 
 #[derive(Subcommand, Debug)]
 pub enum Command {
-    /// Print the shell function that lets acd change your shell's directory
+    /// Print the shell function that lets acd change your shell's directory, or add it to your
+    /// shell's startup file
     Init(Init),
     /// Print a completion script for a shell
     Completions {
@@ -171,6 +174,11 @@ pub struct Init {
     /// file of the shell it was run from
     #[arg(value_enum)]
     pub shell: Option<Shell>,
+
+    /// Add the line that sets up the function to the shell's startup file, if the file doesn't
+    /// run acd init already
+    #[arg(long)]
+    pub install: bool,
 
     /// Name the function NAME instead of acd
     #[arg(long, value_name = "NAME", default_value = "acd")]

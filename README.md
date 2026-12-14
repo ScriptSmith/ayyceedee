@@ -1,8 +1,8 @@
 <p align="center"><img src="docs/logo.svg" alt="A magnifying glass finding one folder among several sleeping ones" width="160"></p>
 
-# acd: agent cd
+# ayyceedee: agent cd
 
-acd lists the sessions your coding agents have on this machine and takes you to the one you pick: its scratch or artifact directory, the agent's records of it, or the directory it ran in. It can also resume the session in its agent, show you its conversation, or copy its ID.
+ayyceedee lists the sessions your coding agents have on this machine and takes you to the one you pick: its scratch or artifact directory, the agent's records of it, or the directory it ran in. It can also resume the session in its agent, show you its conversation, or copy its ID.
 
 It knows Claude Code, Codex CLI, GitHub Copilot CLI, OpenCode, Gemini CLI, Qwen Code, Goose, Cursor CLI, Crush, Factory Droid, Pi and Kiro CLI.
 
@@ -62,11 +62,17 @@ pipx install ayyceedee
 cargo install ayyceedee
 ```
 
-The packages are called ayyceedee because acd is taken. Each one installs the `acd` command, and the npm and PyPI packages also install it as `ayyceedee` ([details](docs/install.md)).
+Each package installs the `acd` command, and the npm and PyPI packages also install it as `ayyceedee` ([details](docs/install.md)).
 
 You can also download acd from the [latest release](https://github.com/ScriptSmith/ayyceedee/releases/latest).
 
-Then add acd's function to your shell. A program can't change its shell's directory, so `acd` in your shell is a function that runs the program and goes where it says. `acd init` prints the line for the shell you run it in:
+Then add acd's function to your shell. A program can't change its shell's directory, so `acd` in your shell is a function that runs the program and goes where it says. The install script adds it to your login shell's startup file when it can. Otherwise, run:
+
+```sh
+acd init --install
+```
+
+That adds a line to the startup file of the shell you run it in. To add the line yourself, `acd init` prints it for that shell:
 
 ```sh
 eval "$(acd init zsh)"                                        # ~/.zshrc
@@ -109,7 +115,7 @@ acd --json -m webhook | jq -r .dir            # the directories of sessions that
 
 ## Settings
 
-acd reads `~/.config/acd/config.toml` (`%APPDATA%\acd\config.toml` on Windows) if there is one. It can set what Enter does at first, which agents to list, how many sessions the picker shows, whether the preview starts out shown, whether the picker takes the mouse, icons for agents, the marks for open sessions, message search and its cache, and the commands that resume sessions, such as `claude --resume {id} --permission-mode plan`.
+ayyceedee reads `~/.config/acd/config.toml` (`%APPDATA%\acd\config.toml` on Windows) if there is one. It can set what Enter does at first, which agents to list, how many sessions the picker shows, whether the preview starts out shown, whether the picker takes the mouse, icons for agents, the marks for open sessions, message search and its cache, and the commands that resume sessions, such as `claude --resume {id} --permission-mode plan`.
 
 ```sh
 acd config --edit      # open it in your editor, creating it with every setting commented out
@@ -123,4 +129,4 @@ acd config --edit      # open it in your editor, creating it with every setting 
 
 ## License
 
-acd is MIT or Apache-2.0, at your option.
+ayyceedee is MIT or Apache-2.0, at your option.

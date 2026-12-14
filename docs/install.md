@@ -1,6 +1,6 @@
 # Installing acd
 
-This page covers the install script, the npm and PyPI packages, release archives, which also work on Windows, where the script doesn't run, and Cargo. Each of them installs the `acd` program. Adding [its shell function](usage.md#setup) is a separate step.
+This page covers the install script, the npm and PyPI packages, release archives, which also work on Windows, where the script doesn't run, and Cargo. Each of them installs the `acd` program. The install script also adds [its shell function](usage.md#setup) when it can; after the others, run `acd init --install`.
 
 ## With the install script
 
@@ -9,6 +9,8 @@ curl -fsSL https://raw.githubusercontent.com/ScriptSmith/ayyceedee/main/install.
 ```
 
 The script works on Linux and macOS. It downloads the latest release for this machine, checks it against the release's `SHA256SUMS` and puts `acd` in `~/.local/bin`. `curl ... | ACD_VERSION=0.1.0 sh` installs a particular release, and `ACD_PREFIX` puts it somewhere other than `~/.local`.
+
+When the directory it put `acd` in is on your `PATH` and your login shell, `$SHELL`, is bash, zsh, fish, nushell or PowerShell, the script then runs `acd init SHELL --install` to add the shell function to that shell's startup file. `ACD_NO_INIT=1` skips this. Otherwise it says what to run instead.
 
 ## With npm, uv or pipx
 
