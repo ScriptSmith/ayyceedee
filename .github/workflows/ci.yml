@@ -30,6 +30,7 @@ jobs:
       - name: acd init --install
         run: |
           export HOME=$(mktemp -d) PATH=$PWD/target/x86_64-unknown-linux-musl/release:$PATH
+          unset XDG_CONFIG_HOME ZDOTDIR
           for sh in bash zsh fish; do acd init $sh --install; acd init $sh --install; done
           for f in ~/.bashrc ~/.zshrc ~/.config/fish/config.fish; do test "$(grep -c 'acd init' "$f")" = 1; done
           bash -ic 'test "$(type -t acd)" = function'
