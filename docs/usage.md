@@ -45,7 +45,7 @@ Ctrl-/ shows the selected session's conversation beside the list, with its title
 
 The mouse works as in fzf. The wheel moves through the list, or scrolls the preview when the pointer is over it. A click selects a session, or moves the cursor in the query, and a double click does what Enter does. While ayyceedee has the mouse, most terminals select text when you hold Shift. `mouse = false` leaves the mouse to the terminal.
 
-The line below the sessions shows what Enter will do: the directory, the command that resumes the session, or its ID. It says when a directory is gone or when the agent isn't installed, and then Enter does nothing.
+The line at the bottom shows what Enter will do: the directory, the command that resumes the session, or its ID. It says when a directory is gone or when the agent isn't installed, and then Enter does nothing.
 
 ## Actions
 
