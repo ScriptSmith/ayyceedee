@@ -1,0 +1,96 @@
+<p align="center"><img src="docs/logo.svg" alt="A magnifying glass finding one folder among several sleeping ones" width="160"></p>
+
+# acd: agent cd
+
+acd lists the sessions your coding agents have on this machine and takes you to the one you pick: its scratch or artifact directory, the agent's records of it, or the directory it ran in. It can also resume the session in its agent, show you its conversation, or copy its ID.
+
+It knows Claude Code, Codex CLI, GitHub Copilot CLI, OpenCode, Gemini CLI, Qwen Code, Goose, Cursor CLI, Crush, Factory Droid, Pi and Kiro CLI.
+
+```sh
+acd                          # pick a session, go to its scratch directory
+acd rust cli                 # the same, with the list filtered to start with
+acd -m webhook               # find sessions by what was said in them
+acd -L                       # go to the newest session's, without asking
+acd -r -L -H                 # resume the newest session that ran in this directory
+acd -a claude,copilot -s 2d  # only Claude Code and Copilot sessions from the last two days
+acd --on yesterday -t cwd    # go to where one of yesterday's sessions ran
+acd --read                   # pick a session and read its conversation
+acd --id -c -L -a codex      # copy the ID of the newest Codex session
+acd -l -s monday             # list this week's sessions
+acd -l | cut -f2             # the IDs of all the sessions
+acd agents                   # where acd looks, and what it found
+```
+
+## Use cases
+
+- Get to the files an agent wrote in its scratchpad or artifact directory, without digging through `/tmp` or `~/.copilot` for the right session ID.
+- Pick up a session where you left it, in whichever agent it was, in the directory it ran in.
+- Find a session by something you or the agent said in it, when its title doesn't help.
+- Hand a session's ID, resume command or conversation to another tool or agent.
+
+## Install
+
+From a clone of this repository:
+
+```sh
+cargo install --path .
+```
+
+Then add acd's function to your shell. A program can't change its shell's directory, so `acd` in your shell is a function that runs the program and goes where it says. `acd init` prints the line for the shell you run it in:
+
+```sh
+eval "$(acd init zsh)"                                        # ~/.zshrc
+eval "$(acd init bash)"                                       # ~/.bashrc
+acd init fish | source                                        # ~/.config/fish/config.fish
+acd init nushell | save -f ~/.config/nushell/acd.nu           # then `source acd.nu` in config.nu
+acd init powershell | Out-String | Invoke-Expression          # $PROFILE
+eval "$(acd init posix)"                                      # dash, ksh and other POSIX shells
+```
+
+Without the function, acd prints the directory instead, so `cd "$(acd)"` works too. [docs/usage.md](docs/usage.md#setup) covers completions and naming the function something else.
+
+## Getting started
+
+Run `acd`. It lists sessions newest first; type to filter them, as in fzf. Enter takes you to the session's scratch or artifact directory, or for agents that keep none, the directory it ran in. ● marks a session its agent is working on now, and ○ one that is waiting for you.
+
+The line below the list shows what Enter will do. Tab and Shift-Tab change it:
+
+- `files`: the session's scratch or artifact directory
+- `state`: where the agent keeps the session's transcript and other records
+- `cwd`: the directory the session ran in
+- `resume`: run the agent on the session, in the directory it ran in, and stay there afterwards
+- `read`: show the conversation in your pager
+- `id`: print the session's ID
+
+Ctrl-R resumes the selected session, Ctrl-Y copies what Enter would give (the directory, the resume command, the conversation or the ID), Ctrl-/ shows the conversation beside the list, and Ctrl-S also searches what was said in each session.
+
+## In scripts
+
+acd works as a plain command too. When its output goes to a pipe or a file, it prints what Enter would give rather than doing it: the directory, the command that resumes the session, the conversation or the ID. `--print` does the same on a terminal. Through a pipe, `--list` prints one session to a line with tab-separated fields, and `--json` prints every field as JSON lines.
+
+```sh
+cd "$(acd -L -H)"                             # the newest session's scratch directory, here
+acd -l -a codex -s 1w | cut -f2               # the IDs of this week's Codex sessions
+acd --read -L | grep -i error                 # what the newest session said about errors
+acd --json -m webhook | jq -r .dir            # the directories of sessions that mention webhooks
+```
+
+`acd -h` is a short summary, and `acd --help` lists every option, key and example.
+
+## Settings
+
+acd reads `~/.config/acd/config.toml` (`%APPDATA%\acd\config.toml` on Windows) if there is one. It can set what Enter does at first, which agents to list, how many sessions the picker shows, whether the preview starts out shown, icons for agents, the marks for open sessions, message search and its cache, and the commands that resume sessions, such as `claude --resume {id} --permission-mode plan`.
+
+```sh
+acd config --edit      # open it in your editor, creating it with every setting commented out
+```
+
+## Documentation
+
+- [docs/usage.md](docs/usage.md): setup, the picker and its keys, actions and copying, matching, searching what was said, times, settings, every option and exit status.
+- [docs/how-it-works.md](docs/how-it-works.md): where each agent keeps its sessions, what acd reads and writes, the message cache, and the shell function.
+- [docs/sources.md](docs/sources.md): for each agent, the documentation or code that shows where it keeps its sessions and how it resumes them.
+
+## License
+
+acd is MIT or Apache-2.0, at your option.
