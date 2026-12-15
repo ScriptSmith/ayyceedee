@@ -1,6 +1,6 @@
 # Installing ayyceedee
 
-This page covers the install script, the npm and PyPI packages, release archives, which also work on Windows, where the script doesn't run, and Cargo. Each of them installs the `acd` program. The install script also adds [its shell function](usage.md#setup) when it can; after the others, run `acd init --install`.
+This page covers the install script, the npm and PyPI packages, release archives, which also work on Windows, where the script doesn't run, and Cargo. Each of them installs the `acd` program. The install script also offers to add [its shell function](usage.md#setup); after the others, run `acd init --install`.
 
 ## With the install script
 
@@ -10,7 +10,7 @@ curl -fsSL https://raw.githubusercontent.com/ScriptSmith/ayyceedee/main/install.
 
 The script works on Linux and macOS. It downloads the latest release for this machine, checks it against the release's `SHA256SUMS` and puts `acd` in `~/.local/bin`. `curl ... | ACD_VERSION=0.1.0 sh` installs a particular release, and `ACD_PREFIX` puts it somewhere other than `~/.local`.
 
-When the directory it put `acd` in is on your `PATH` and your login shell, `$SHELL`, is bash, zsh, fish, nushell or PowerShell, the script then runs `acd init SHELL --install` to add the shell function to that shell's startup file. `ACD_NO_INIT=1` skips this. Otherwise it says what to run instead.
+When the directory it put `acd` in is on your `PATH`, the script then asks whether to add the shell function to the startup file of the shell you ran it from, and if you say yes, runs `acd init SHELL --install`. That shell is the script's parent process when that is bash, zsh, fish, nushell or PowerShell, and your login shell, `$SHELL`, when it isn't. The script asks on the terminal, so it can ask when curl has its standard input, and Enter means yes. With no terminal to ask on, as in a Dockerfile or a provisioning script, it adds the function without asking. With `ACD_NO_INIT=1` it doesn't ask or change anything, and says what to run instead.
 
 ## With npm, uv or pipx
 

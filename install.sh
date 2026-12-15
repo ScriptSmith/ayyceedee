@@ -3,8 +3,9 @@
 #   curl -fsSL https://raw.githubusercontent.com/ScriptSmith/ayyceedee/main/install.sh | sh
 #
 # ACD_VERSION picks a release (default: the latest), and ACD_PREFIX picks where it goes
-# (default: ~/.local, so acd lands in ~/.local/bin). It then adds the acd shell function to the
-# startup file of your login shell, with acd init --install, unless ACD_NO_INIT is set.
+# (default: ~/.local, so acd lands in ~/.local/bin). It then offers to add the acd shell function
+# to the startup file of the shell you run it from, with acd init --install. Without a terminal to
+# ask on, it adds it, and with ACD_NO_INIT=1, it doesn't.
 
 set -eu
 
@@ -81,15 +82,53 @@ then run acd init --install to add the shell function that lets ayyceedee change
 	esac
 }
 
+# Offers to add the shell function to the startup file of the shell that ran this script, or
+# if that isn't a shell acd init --install knows, the login shell.
 add_function() {
-	shell=${SHELL:-}
-	shell=${shell##*/}
-	if [ -z "${ACD_NO_INIT:-}" ]; then
-		case $shell in
-		bash | zsh | fish | nu | pwsh) "$bin/acd" init "$shell" --install && return ;;
-		esac
+	shell=$(shell_name "$(parent)")
+	case $shell in
+	bash | zsh | fish | nu | pwsh) ;;
+	*) shell=$(shell_name "${SHELL:-}") ;;
+	esac
+	case $shell in
+	bash | zsh | fish | nu | pwsh) ;;
+	*)
+		echo "ayyceedee changes your shell's directory with a shell function. Run acd init to see how to add it."
+		return
+		;;
+	esac
+	if [ -z "${ACD_NO_INIT:-}" ] && ask "Add the acd shell function to $shell's startup file? [Y/n] "; then
+		"$bin/acd" init "$shell" --install && return
 	fi
-	echo "ayyceedee changes your shell's directory with a shell function. Run acd init to see how to add it."
+	echo "ayyceedee changes your shell's directory with a shell function. To add it to $shell's startup file, run:
+  acd init $shell --install"
+}
+
+# The name of the program that ran this script.
+parent() {
+	if [ -r "/proc/$PPID/comm" ]; then
+		cat "/proc/$PPID/comm"
+	else
+		ps -o comm= -p "$PPID" 2>/dev/null || true
+	fi
+}
+
+# A shell's name from its path or process name, such as zsh from /bin/zsh or -zsh.
+shell_name() {
+	name=${1##*/}
+	echo "${name#-}"
+}
+
+# Asks a question on the terminal, since curl has this script's standard input, and says
+# whether the answer was yes. Enter is yes, and so is having no terminal to ask on.
+ask() {
+	(exec </dev/tty >/dev/tty) 2>/dev/null || return 0
+	printf %s "$1" >/dev/tty
+	read -r answer </dev/tty || answer=n
+	case $answer in
+	"" | [Yy]*) return 0 ;;
+	*) return 1 ;;
+	esac
 }
 
 die() {

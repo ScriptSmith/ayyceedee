@@ -68,7 +68,7 @@ Each package installs the `acd` command, and the npm and PyPI packages also inst
 
 You can also download ayyceedee from the [latest release](https://github.com/ScriptSmith/ayyceedee/releases/latest).
 
-Then add the `acd` function to your shell. A program can't change its shell's directory, so `acd` in your shell is a function that runs the program and goes where it says. The install script adds it to your login shell's startup file when it can. Otherwise, run:
+Then add the `acd` function to your shell. A program can't change its shell's directory, so `acd` in your shell is a function that runs the program and goes where it says. The install script offers to add it to the startup file of the shell you run the script from. If you said no or installed another way, run:
 
 ```sh
 acd init --install
