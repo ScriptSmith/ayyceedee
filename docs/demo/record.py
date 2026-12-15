@@ -4,6 +4,7 @@
 # dependencies = ["fonttools>=4", "pyte>=0.8"]
 # ///
 """Records docs/demo.svg: acd run on made-up sessions, in a sandbox with a home of its own.
+The agent it resumes is agent.py, which stands in for a real one.
 
     cargo build --release && uv run docs/demo/record.py
 
@@ -63,7 +64,7 @@ SESSIONS = [
     ("goose", 1500, "src/mobile-app", "Set up release builds"),
     ("codex", 1700, "notes", "Summarise this week's incident notes"),
     ("claude", 2900, "src/infra", "Rotate staging database credentials"),
-    ("copilot", 4400, "src/payments-api", "Explain the ledger rounding bug"),
+    ("claude", 4400, "src/payments-api", "Explain the ledger rounding bug"),
     ("opencode", 6000, "src/infra", "Plan the bucket migration"),
     ("claude", 8600, "src/storefront", "Add a dark mode toggle"),
 ]
@@ -155,7 +156,12 @@ RUNNING = {
 # The files in sessions' scratch or artifact directories.
 FILES = {
     "Fix flaky checkout test": {
-        "failing-runs.log": "run 1834  FAIL  expected $42.10, got $37.60\n",
+        "failing-runs.log": "".join(
+            f"#{n}  FAIL  {9 + n % 7 + n % 10 / 10:4.1f}s  checkout.spec.ts: expected total $42.10, got $37.60\n"
+            if n in (1821, 1826, 1830, 1834)
+            else f"#{n}  pass  {38 + n % 7 + n % 10 / 10:4.1f}s  checkout.spec.ts\n"
+            for n in range(1819, 1835)
+        ),
         "repro.sh": "#!/bin/sh\nfor i in $(seq 200); do npx playwright test checkout || exit 1; done\n",
         "timeline.md": "# Checkout race\n\n1. quote request sent\n2. Pay clicked\n3. quote arrives\n",
     },
@@ -165,6 +171,13 @@ FILES = {
 }
 
 STUBS = ["claude", "codex", "copilot", "gemini", "opencode", "cursor-agent", "goose"]
+
+# The session the demo resumes, what it then says to the agent, and the agent's edit and answer,
+# which agent.py shows.
+RESUMED = "Explain the ledger rounding bug"
+FOLLOW_UP = "Parse them as integers"
+EDIT = ("importer.py", 14, 'amount = float(event["amount"])', 'amount = int(event["amount"])')
+ANSWER = "Done. importer.py parses amounts as integer cents now, so the ledger's totals stay exact."
 
 rng = random.Random(14)
 
@@ -252,6 +265,11 @@ class Home:
         shutil.copy(self.acd, bin_dir / "acd")
         for name in STUBS:
             self.write(f".local/bin/{name}", "#!/bin/sh\n").chmod(0o755)
+        resumed = next(s for s in sessions if s["title"] == RESUMED)
+        shutil.copy(REPO / "docs/demo/agent.py", bin_dir / resumed["agent"])
+        (bin_dir / resumed["agent"]).chmod(0o755)
+        said = {"title": RESUMED, "said": resumed["said"][-2:], "edit": EDIT, "answer": ANSWER}
+        self.write(".local/share/demo-agent.json", dumps(said))
 
     def claude(self, s):
         sid = new_id()
@@ -276,7 +294,10 @@ class Home:
             key = f"{int.from_bytes(digest[:8], 'big') % 10**12:012}"
             root = self.tmp / f"claude-{os.getuid()}"
             for name, text in s["files"].items():
-                self.write(f"s/{key}/scratchpad/{name}", text, s["updated"], under=root)
+                path = self.write(f"s/{key}/scratchpad/{name}", text, s["updated"], under=root)
+                if name.endswith(".sh"):
+                    path.chmod(0o755)
+                    os.utime(path, (s["updated"], s["updated"]))
             for d in [root, *root.rglob("*")]:
                 if d.is_dir():
                     d.chmod(0o700)
@@ -489,24 +510,39 @@ def demo(r):
     r.send("\r")
     r.wait_for("scratchpad $")
     time.sleep(0.8)
-    r.type("ls", pause=0.2)
+    r.type("ls -lah", pause=0.2)
     r.send("\r")
     r.wait_for("timeline.md")
     time.sleep(2.5)
-
-    r.type("acd", pause=0.2)
+    r.type("tail failing-runs.log", pause=0.2)
     r.send("\r")
-    r.wait_for("tab: action")
-    time.sleep(1.2)
-    r.send("\x13")
-    time.sleep(0.6)
-    r.type("webhook", pause=0.3)
-    r.wait_for("you:")
+    r.wait_for("#1834")
     time.sleep(3)
-    for _ in range(2):
-        r.send("\t")
-        time.sleep(0.8)
+    # svg-term scrolls one line too few at the bottom of the screen, so the picker would cover
+    # the command line there.
+    r.send("\x0c")
+    time.sleep(0.6)
+
+    r.type("acd -m webhook", pause=0.2)
+    r.send("\r")
+    r.wait_for("you:")
+    time.sleep(3.5)
+    for _ in range(3):
+        r.send("\x1b[B")
+        time.sleep(0.5)
     time.sleep(1)
+    for _ in range(3):
+        r.send("\t")
+        time.sleep(0.6)
+    time.sleep(1.2)
+    r.send("\r")
+    r.wait_for("? for shortcuts")
+    time.sleep(2.5)
+    r.type(FOLLOW_UP, pause=0.3)
+    r.send("\r")
+    r.wait_for(ANSWER[:30])
+    time.sleep(3)
+    r.type("/exit", pause=0.6)
     r.send("\r")
     r.wait_for("~/src/payments-api $")
     time.sleep(3)
@@ -601,6 +637,10 @@ def main():
         argv = ["bwrap", "--ro-bind", "/", "/", "--dev-bind", "/dev", "/dev", "--proc", "/proc"]
         argv += ["--tmpfs", "/home", "--bind", str(work / "home"), HOME, "--bind", str(work / "tmp"), "/tmp"]
         argv += ["--chdir", f"{HOME}/src/storefront", "--die-with-parent", "--unshare-uts", "--hostname", "demo"]
+        # Owners in ls -l show as demo, not as you.
+        (work / "passwd").write_text(f"demo:x:{os.getuid()}:{os.getgid()}:demo:{HOME}:/bin/bash\n")
+        (work / "group").write_text(f"demo:x:{os.getgid()}:\n")
+        argv += ["--ro-bind", str(work / "passwd"), "/etc/passwd", "--ro-bind", str(work / "group"), "/etc/group"]
         argv += ["--clearenv", "--setenv", "HOME", HOME, "--setenv", "USER", "demo", "--setenv", "SHELL", "/bin/bash"]
         argv += ["--setenv", "PATH", f"{HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin"]
         argv += ["--setenv", "TERM", "xterm-256color", "--setenv", "LANG", "C.UTF-8"]

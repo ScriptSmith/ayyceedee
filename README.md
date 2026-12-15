@@ -6,7 +6,7 @@ The `acd` command lists every coding agent session on this machine and lets you 
 
 It knows Claude Code, Codex CLI, GitHub Copilot CLI, OpenCode, Gemini CLI, Qwen Code, Goose, Cursor CLI, Crush, Factory Droid, Pi and Kiro CLI.
 
-![acd lists sessions from several agents, filters them to a Claude Code session and previews its conversation, goes to its scratchpad, then searches what was said for "webhook" and goes to the directory a Codex session ran in](docs/demo.svg)
+![acd lists sessions from several agents, filters them to a Claude Code session and previews its conversation, goes to its scratchpad and looks at the files there, then searches what was said for "webhook" and resumes the Claude Code session it finds, in the directory that session ran in](docs/demo.svg)
 
 ```sh
 acd                          # pick a session, go to its scratch directory
