@@ -178,7 +178,8 @@ No terminal tells programs which font it uses, so `icons = "auto"`, the default,
 2. Ghostty, WezTerm, kitty and a few others have Nerd Font symbols built in, so they get icons, though an older version of one may lack the Claude and OpenAI icons. ayyceedee knows them by `TERM_PROGRAM` or `TERM`, and in tmux it asks tmux which terminal it is running in.
 3. Otherwise, over SSH, ayyceedee can't tell, and shows names.
 4. For Alacritty, iTerm2, Terminal.app, VS Code and Zed, it reads the terminal's settings for the font, and checks whether the font's name says it is a Nerd Font.
-5. In any other terminal, it shows names.
+5. Terminals built on VTE, such as GNOME Terminal, Ptyxis, Console, Tilix and Terminator, draw a character their font lacks with any installed font that has it. In those, ayyceedee shows icons if fontconfig finds a font with all of them, such as a Nerd Font 3.5 or later, whichever font the terminal is set to.
+6. In any other terminal, it shows names.
 
 If it guesses wrong, set `icons = "nerd"` or `icons = "none"`, or `NERD_FONT` in your shell's startup, which some prompts such as Starship read too.
 

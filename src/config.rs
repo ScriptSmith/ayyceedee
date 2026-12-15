@@ -79,7 +79,8 @@ impl Icons {
 }
 
 /// Whether the terminal seems to have a Nerd Font, as has-nerd-font tells from the environment
-/// and the terminal's settings. In tmux, from the terminal its client runs in.
+/// and the terminal's settings, or in a VTE terminal, from the fonts installed. In tmux, from
+/// the terminal its client runs in.
 fn nerd_font() -> bool {
     let mut vars: Vec<(String, String)> = std::env::vars().collect();
     if std::env::var_os("TMUX").is_some()
@@ -88,7 +89,33 @@ fn nerd_font() -> bool {
         vars.retain(|(k, _)| k != "TERM" && k != "TERM_PROGRAM");
         vars.extend(outer);
     }
-    has_nerd_font::detect(&vars).detected == Some(true)
+    match has_nerd_font::detect(&vars).detected {
+        Some(found) => found,
+        None => vte(&vars) && fonts_have_icons(),
+    }
+}
+
+/// Whether the terminal is built on VTE, as GNOME Terminal, Ptyxis and Tilix are, and on this
+/// machine rather than at the other end of SSH. VTE sets VTE_VERSION for the programs it starts.
+fn vte(vars: &[(String, String)]) -> bool {
+    let var = |key: &str| vars.iter().rev().find(|(k, _)| k == key).is_some_and(|(_, v)| !v.is_empty());
+    var("VTE_VERSION") && !var("SSH_TTY") && !var("SSH_CONNECTION")
+}
+
+/// Whether an installed font has every agent's Nerd Font icon, as fontconfig's fc-list says.
+/// VTE draws a character its font lacks in another font that has it, so any font will do.
+fn fonts_have_icons() -> bool {
+    let chars: Vec<String> = Agent::ALL
+        .iter()
+        .filter_map(|&agent| crate::picker::icon(Icons::Nerd, agent))
+        .map(|c| format!("{:x}", u32::from(c)))
+        .collect();
+    std::process::Command::new("fc-list")
+        .args([format!(":charset={}", chars.join(" ")), "family".into()])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .is_ok_and(|out| out.status.success() && !out.stdout.is_empty())
 }
 
 /// What tmux says of the terminal its client runs in: its TERM, a tab, and what the terminal
@@ -103,17 +130,30 @@ fn tmux_answer() -> Option<String> {
     String::from_utf8(out.stdout).ok()
 }
 
-/// TERM and TERM_PROGRAM as the terminal tmux runs in would set them, from tmux's answer.
-fn outer_terminal(answer: &str) -> Option<[(String, String); 2]> {
+/// TERM, TERM_PROGRAM and VTE_VERSION as the terminal tmux runs in would set them, from
+/// tmux's answer, with an empty value for one it would leave unset. VTE calls itself VTE(7802).
+fn outer_terminal(answer: &str) -> Option<Vec<(String, String)>> {
     let (name, kind) = answer.trim_end_matches(['\r', '\n']).split_once('\t')?;
     if name.is_empty() {
         return None;
     }
-    let program = match kind.split([' ', '(']).next().unwrap_or_default().to_ascii_lowercase().as_str() {
-        "iterm2" => "iTerm.app".to_string(),
-        other => other.to_string(),
-    };
-    Some([("TERM".into(), name.to_string()), ("TERM_PROGRAM".into(), program)])
+    let (program, version) = kind.split_at(kind.find([' ', '(']).unwrap_or(kind.len()));
+    let mut vars = vec![("TERM".to_string(), name.to_string())];
+    match program.to_ascii_lowercase().as_str() {
+        "vte" => {
+            vars.push(("TERM_PROGRAM".into(), String::new()));
+            vars.push(("VTE_VERSION".into(), version.trim_matches(['(', ')']).to_string()));
+        }
+        // A terminal that didn't say what it is, so VTE_VERSION may still be right.
+        "" => vars.push(("TERM_PROGRAM".into(), String::new())),
+        other => {
+            let program = if other == "iterm2" { "iTerm.app" } else { other };
+            vars.push(("TERM_PROGRAM".into(), program.to_string()));
+            // tmux's VTE_VERSION is from the terminal it started in, not this one.
+            vars.push(("VTE_VERSION".into(), String::new()));
+        }
+    }
+    Some(vars)
 }
 
 static CONFIG: OnceLock<Config> = OnceLock::new();
@@ -308,16 +348,33 @@ mod tests {
         assert!(parse("[resume]\nclaude = \"claude 'x\"").is_err());
     }
 
+    fn vars(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
     #[test]
     fn reads_tmux() {
-        let vars =
-            |term: &str, program: &str| Some([("TERM".into(), term.into()), ("TERM_PROGRAM".into(), program.into())]);
-        assert_eq!(outer_terminal("xterm-ghostty\t\n"), vars("xterm-ghostty", ""));
-        assert_eq!(outer_terminal("xterm-kitty\tkitty(0.51.1)\n"), vars("xterm-kitty", "kitty"));
-        assert_eq!(outer_terminal("xterm-256color\tWezTerm 20240203-110809\n"), vars("xterm-256color", "wezterm"));
-        assert_eq!(outer_terminal("xterm-256color\tiTerm2 3.5.0\n"), vars("xterm-256color", "iTerm.app"));
+        let named =
+            |term: &str, program: &str| Some(vars(&[("TERM", term), ("TERM_PROGRAM", program), ("VTE_VERSION", "")]));
+        assert_eq!(outer_terminal("xterm-ghostty\t\n"), Some(vars(&[("TERM", "xterm-ghostty"), ("TERM_PROGRAM", "")])));
+        assert_eq!(outer_terminal("xterm-kitty\tkitty(0.51.1)\n"), named("xterm-kitty", "kitty"));
+        assert_eq!(outer_terminal("xterm-256color\tWezTerm 20240203-110809\n"), named("xterm-256color", "wezterm"));
+        assert_eq!(outer_terminal("xterm-256color\tiTerm2 3.5.0\n"), named("xterm-256color", "iTerm.app"));
+        assert_eq!(
+            outer_terminal("xterm-256color\tVTE(8201)\n"),
+            Some(vars(&[("TERM", "xterm-256color"), ("TERM_PROGRAM", ""), ("VTE_VERSION", "8201")]))
+        );
         assert_eq!(outer_terminal("\t\n"), None);
         assert_eq!(outer_terminal(""), None);
+    }
+
+    #[test]
+    fn knows_vte() {
+        assert!(vte(&vars(&[("TERM", "xterm-256color"), ("VTE_VERSION", "8201")])));
+        assert!(!vte(&vars(&[("TERM", "xterm-256color")])));
+        assert!(!vte(&vars(&[("VTE_VERSION", "8201"), ("SSH_CONNECTION", "10.0.0.2 51234 10.0.0.1 22")])));
+        // In tmux, from a client in a terminal that isn't VTE.
+        assert!(!vte(&vars(&[("VTE_VERSION", "8201"), ("TERM_PROGRAM", "kitty"), ("VTE_VERSION", "")])));
     }
 
     #[test]
