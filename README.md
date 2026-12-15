@@ -2,7 +2,7 @@
 
 # ayyceedee: cd into agent sessions
 
-The `acd` shell alias lists every coding agent session on this machine and lets you change to its scratch / artifact directory. For each session you can also change to the directory it ran in, resume it in its agent, read its conversation, or copy its ID.
+The `acd` command lists every coding agent session on this machine and lets you change to its scratch or artifact directory. For each session you can also change to the directory it ran in, resume it in its agent, read its conversation, or copy its ID.
 
 It knows Claude Code, Codex CLI, GitHub Copilot CLI, OpenCode, Gemini CLI, Qwen Code, Goose, Cursor CLI, Crush, Factory Droid, Pi and Kiro CLI.
 
