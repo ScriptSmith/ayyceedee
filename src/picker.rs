@@ -26,6 +26,9 @@ use crate::session::{Action, Agent, Dest, Running, Session};
 use crate::util;
 use crate::when;
 
+/// How long the hint for a key stays lit after the key is pressed.
+const LIT: Duration = Duration::from_millis(700);
+
 /// How much of the terminal the picker takes: room for a number of sessions, or a percentage.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Height {
@@ -113,6 +116,8 @@ struct Picker<'a> {
     /// Whether the button held down made a double click, which chooses when let go.
     double: bool,
     action: Action,
+    /// The key whose hint at the top is lit, and when it was pressed.
+    pressed: Option<(&'static str, Instant)>,
     /// Whether typing also looks in what was said in sessions.
     deep: bool,
     words: Vec<Word>,
@@ -187,6 +192,7 @@ impl<'a> Picker<'a> {
             clicked: None,
             double: false,
             action,
+            pressed: None,
             deep,
             words: Vec::new(),
             texts: (0..sessions.len()).map(|_| None).collect(),
@@ -216,7 +222,10 @@ impl<'a> Picker<'a> {
             term.draw(|f| self.draw(f))?;
             // While messages are being read, wake now and then to show what they match.
             let busy = self.reader.is_some() || self.preview.pending.is_some();
-            let wait = if busy { Duration::from_millis(80) } else { Duration::from_secs(60) };
+            let mut wait = if busy { Duration::from_millis(80) } else { Duration::from_secs(60) };
+            if let Some((_, at)) = self.pressed {
+                wait = wait.min(LIT.saturating_sub(at.elapsed()));
+            }
             if event::poll(wait)?
                 && let Some(outcome) = match event::read()? {
                     Event::Key(key) if key.kind != KeyEventKind::Release => self.key(key),
@@ -235,6 +244,17 @@ impl<'a> Picker<'a> {
         let alt = key.modifiers.contains(KeyModifiers::ALT);
         let shift = key.modifiers.contains(KeyModifiers::SHIFT);
         let page = usize::from(self.list.height.max(1));
+        let hint = match key.code {
+            KeyCode::Tab | KeyCode::BackTab => Some("tab"),
+            KeyCode::Char('r') if ctrl => Some("^r"),
+            KeyCode::Char('y') if ctrl => Some("^y"),
+            KeyCode::Char('/' | '7' | '_') if ctrl => Some("^/"),
+            KeyCode::Char('s') if ctrl => Some("^s"),
+            _ => None,
+        };
+        if let Some(hint) = hint {
+            self.pressed = Some((hint, Instant::now()));
+        }
         match key.code {
             KeyCode::Enter => return self.choose(self.action),
             KeyCode::Char('r') if ctrl => {
@@ -536,10 +556,14 @@ impl<'a> Picker<'a> {
         if self.deep && self.reader.is_some() {
             status = format!(" reading messages {}/{} ·{status}", self.read, self.sessions.len());
         }
-        let keys = if self.deep {
-            "tab: action  ^r: resume  ^y: copy  ^/: preview  ^s: titles only "
-        } else {
-            "tab: action  ^r: resume  ^y: copy  ^/: preview  ^s: messages too "
+        let search = if self.deep { "titles only" } else { "messages too" };
+        let hints = [("tab", "action"), ("^r", "resume"), ("^y", "copy"), ("^/", "preview"), ("^s", search)];
+        let lit = match self.pressed {
+            Some((key, at)) if at.elapsed() < LIT => Some(key),
+            _ => {
+                self.pressed = None;
+                None
+            }
         };
         let input: String = self.input.iter().collect();
         let mark = if self.deep { "» " } else { "> " };
@@ -550,14 +574,21 @@ impl<'a> Picker<'a> {
         ]);
         f.render_widget(prompt, Rect { height: 1, ..area });
         let typed = 2 + input.chars().count() + 2;
-        let mut right = status;
-        if (area.width as usize) > typed + right.chars().count() + keys.len() {
-            right = format!("{keys}{right}");
+        let dim = self.style(Style::new().fg(Color::DarkGray));
+        let on = self.style(Style::new().fg(Color::Black).bg(Color::Cyan).add_modifier(Modifier::BOLD));
+        let mut right = vec![Span::styled(status, dim)];
+        let keys: Vec<Span> = hints
+            .iter()
+            .map(|&(key, does)| Span::styled(format!(" {key}: {does} "), if lit == Some(key) { on } else { dim }))
+            .collect();
+        let width = |spans: &[Span]| spans.iter().map(|s| s.content.chars().count()).sum::<usize>();
+        if (area.width as usize) > typed + width(&right) + width(&keys) {
+            right.splice(0..0, keys);
         }
-        let right_w = right.chars().count() as u16;
+        let right_w = width(&right) as u16;
         if (area.width as usize) > typed + right_w as usize {
             let at = Rect { x: area.x + area.width - right_w, y: area.y, width: right_w, height: 1 };
-            f.render_widget(Span::styled(right, self.style(Style::new().fg(Color::DarkGray))), at);
+            f.render_widget(Line::from(right), at);
         }
         let cursor_x = area.x + 2 + self.input[..self.cursor].iter().map(|c| char_width(*c)).sum::<u16>();
         f.set_cursor_position(Position::new(cursor_x.min(area.right() - 1), area.y));
@@ -1273,6 +1304,37 @@ mod tests {
         assert!(row(1).contains("task 17"));
         assert!(row(2).trim().is_empty());
         assert!(row(11).starts_with(" files  state  cwd  resume  read  id  s17"));
+    }
+
+    #[test]
+    fn lights_the_key_pressed() {
+        use ratatui::backend::TestBackend;
+        let sessions = [Session::new(Agent::Codex, "s".to_string(), Timestamp::UNIX_EPOCH, "/nowhere".into())];
+        let options = Options {
+            action: Action::Id,
+            deep: false,
+            limit: None,
+            height: Height::default(),
+            icons: Icons::None,
+            status: false,
+            preview: false,
+            mouse: false,
+        };
+        let mut picker = Picker::new(&sessions, "", &options);
+        let mut term = Terminal::new(TestBackend::new(100, 5)).unwrap();
+        let mut lit = |picker: &mut Picker| {
+            term.draw(|f| picker.draw(f)).unwrap();
+            let buffer = term.backend().buffer();
+            (0..100).filter(|&x| buffer[(x, 0)].bg == Color::Cyan).map(|x| buffer[(x, 0)].symbol()).collect::<String>()
+        };
+        assert_eq!(lit(&mut picker), "");
+        picker.key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        assert_eq!(lit(&mut picker), " tab: action ");
+        picker.key(KeyEvent::new(KeyCode::Char('/'), KeyModifiers::CONTROL));
+        assert_eq!(lit(&mut picker), " ^/: preview ");
+        picker.pressed = Some(("^/", Instant::now() - LIT));
+        assert_eq!(lit(&mut picker), "");
+        assert_eq!(picker.pressed, None);
     }
 
     #[test]
