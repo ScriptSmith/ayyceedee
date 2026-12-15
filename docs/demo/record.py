@@ -616,6 +616,27 @@ def draw_icons(svg, font_path, icons):
     svg.write_text(re.sub(r"<text([^>]*)>([^<]*)</text>", redraw, svg.read_text()))
 
 
+def draw_progress(svg):
+    """Adds a bar below the terminal that fills as the recording plays, so that readers can see
+    when it will start again. It takes as long as svg-term's animation, and starts with it."""
+    text = svg.read_text()
+    duration = re.search(r"animation-duration:([\d.]+)s", text).group(1)
+    # The terminal is the <svg> with a viewBox; the bar goes 3 below it, as wide as its columns.
+    term = re.search(r"<svg[^>]*viewBox[^>]*>", text).group(0)
+    attr = lambda name: float(re.search(rf'\b{name}="([\d.]+)"', term).group(1))
+    scale = attr("width") / float(re.search(r'viewBox="0 0 ([\d.]+)', term).group(1))
+    x, y, w, h = attr("x"), attr("y") + attr("height") + 3, COLS * CELL * scale, 3
+    bar = (
+        "<style>@keyframes progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}"
+        f".progress{{animation:progress {duration}s linear infinite;transform-box:fill-box;transform-origin:0 0}}"
+        "</style>"
+        f'<rect x="{x:g}" y="{y:.2f}" width="{w:.2f}" height="{h}" rx="1.5" fill="rgb(55,61,71)"/>'
+        f'<rect class="progress" x="{x:g}" y="{y:.2f}" width="{w:.2f}" height="{h}" rx="1.5" fill="rgb(111,119,131)"/>'
+    )
+    end = text.rindex("</svg>")
+    svg.write_text(text[:end] + bar + text[end:])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--acd", type=Path, default=REPO / "target/release/acd", help="the acd binary to record")
@@ -666,6 +687,7 @@ def main():
         svg_term += ["--width", str(COLS + 1), "--height", str(ROWS), "--no-optimize"]
         subprocess.run(svg_term, check=True, env={**os.environ, "npm_config_loglevel": "error"})
         draw_icons(args.out, font, {shown: icon for icon, shown in swap.items()})
+        draw_progress(args.out)
     print(f"wrote {args.out}")
 
 
