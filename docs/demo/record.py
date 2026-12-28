@@ -531,7 +531,7 @@ def demo(r):
         r.send("\x1b[B")
         time.sleep(0.5)
     time.sleep(1)
-    for _ in range(3):
+    for _ in range(4):
         r.send("\t")
         time.sleep(0.6)
     time.sleep(1.2)

@@ -16,6 +16,7 @@ acd -L                       # go to the newest session's, without asking
 acd -r -L -H                 # resume the newest session that ran in this directory
 acd -a claude,copilot -s 2d  # only Claude Code and Copilot sessions from the last two days
 acd --on yesterday -t cwd    # go to where one of yesterday's sessions ran
+acd -L -H -t memory          # go to what an agent remembers about this project
 acd --read                   # pick a session and read its conversation
 acd --id -c -L -a codex      # copy the ID of the newest Codex session
 acd -l -s monday             # list this week's sessions
@@ -28,6 +29,7 @@ acd agents                   # where ayyceedee looks, and what it found
 - Get to the files an agent wrote in its scratchpad or artifact directory, without digging through `/tmp` or `~/.copilot` for the right session ID.
 - Pick up a session where you left it, in whichever agent it was, in the directory it ran in.
 - Find a session by something you or the agent said in it, when its title doesn't help.
+- Read, edit or delete what an agent remembers about a project.
 - Hand a session's ID, resume command or conversation to another tool or agent.
 
 ## Install
@@ -98,6 +100,7 @@ The line at the bottom shows what Enter will do. Tab and Shift-Tab change it:
 - `files`: the session's scratch or artifact directory
 - `state`: where the agent keeps the session's transcript and other records
 - `cwd`: the directory the session ran in
+- `memory`: where the agent keeps what it remembers between sessions, for agents that do
 - `resume`: run the agent on the session, in the directory it ran in, and stay there afterwards
 - `read`: show the conversation in your pager
 - `id`: print the session's ID

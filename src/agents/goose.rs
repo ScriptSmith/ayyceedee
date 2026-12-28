@@ -1,5 +1,7 @@
 //! Goose keeps its sessions in ~/.local/share/goose/sessions/sessions.db, and in older versions
-//! as <id>.jsonl files in that directory, which it imports into the database once.
+//! as <id>.jsonl files in that directory, which it imports into the database once. Its memory
+//! extension saves to .goose/memory where the session ran, or ~/.config/goose/memory for all
+//! projects.
 
 use std::path::{Path, PathBuf};
 
@@ -18,15 +20,33 @@ pub fn data() -> PathBuf {
     util::xdg_data().join("goose")
 }
 
+/// The memory extension's directory for all projects, which GOOSE_PATH_ROOT doesn't move.
+fn global_memory() -> PathBuf {
+    #[cfg(windows)]
+    if let Some(appdata) = env_dir("APPDATA") {
+        return appdata.join("Block").join("goose").join("config").join("memory");
+    }
+    env_dir("XDG_CONFIG_HOME").unwrap_or_else(|| util::home().join(".config")).join("goose").join("memory")
+}
+
 pub fn locations() -> Vec<Location> {
     vec![Location::new("sessions", data().join("sessions"))]
 }
 
 pub fn scan() -> Vec<Session> {
-    scan_in(&data().join("sessions"))
+    scan_in(&data().join("sessions"), &global_memory())
 }
 
-pub fn scan_in(dir: &Path) -> Vec<Session> {
+pub fn scan_in(dir: &Path, global_memory: &Path) -> Vec<Session> {
+    let mut sessions = sessions(dir);
+    for s in &mut sessions {
+        let local = s.cwd.as_ref().map(|cwd| cwd.join(".goose").join("memory"));
+        s.memory = super::memory(local.into_iter().chain([global_memory.to_path_buf()]));
+    }
+    sessions
+}
+
+fn sessions(dir: &Path) -> Vec<Session> {
     if let Some(conn) = super::open_db(&dir.join("sessions.db")) {
         return from_db(&conn, dir, &dir.join("sessions.db"));
     }

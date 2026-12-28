@@ -114,6 +114,58 @@ fn claude() {
 }
 
 #[test]
+fn claude_memory() {
+    let d = Dir::new("claude-memory");
+    let config = d.0.join("config");
+    let (repo, tree) = (d.0.join("repo"), d.0.join("tree"));
+    // A repository with a linked worktree beside it, and one of Claude Code's that is gone.
+    d.write("repo/.git/worktrees/tree/commondir", "../..\n");
+    d.write("tree/.git", &format!("gitdir: {}\n", repo.join(".git/worktrees/tree").display()));
+    std::fs::create_dir_all(repo.join("sub")).unwrap();
+    let plain = d.0.join("plain");
+    std::fs::create_dir_all(&plain).unwrap();
+    let id = |n: u32| format!("{n:08}-2222-4333-8444-555555555555");
+    let session = |n: u32, cwd: &Path| {
+        let dir = util::dashed(cwd);
+        d.write(&format!("config/projects/{dir}/{}.jsonl", id(n)), &serde_json::json!({"cwd": cwd}).to_string());
+        config.join("projects").join(dir).join("memory")
+    };
+    let shared = session(1, &repo);
+    session(2, &repo.join("sub"));
+    session(3, &tree);
+    session(4, &repo.join(".claude/worktrees/gone"));
+    let own = session(5, &plain);
+    let deleted = session(6, &d.0.join("deleted"));
+    let memory = |n: u32| by_id(&claude::scan_in(&config, &d.0.join("tmp")), &id(n)).memory.clone();
+
+    // Claude Code makes the directory before it has anything to save.
+    std::fs::create_dir_all(&shared).unwrap();
+    std::fs::write(shared.join(".lock"), "").unwrap();
+    assert_eq!(memory(1), None);
+    for dir in [&shared, &own, &deleted] {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join("MEMORY.md"), "x").unwrap();
+    }
+    for n in 1..=4 {
+        assert_eq!(memory(n).as_ref(), Some(&shared), "session {n}");
+    }
+    assert_eq!(memory(5), Some(own));
+    assert_eq!(memory(6), Some(deleted));
+
+    // The user's setting moves it, and the project's comes before that.
+    let (users, projects) = (d.0.join("users"), d.0.join("projects"));
+    d.write("users/a.md", "x");
+    d.write("projects/a.md", "x");
+    let setting = |dir: &Path| serde_json::json!({"autoMemoryDirectory": dir}).to_string();
+    d.write("config/settings.json", &setting(&users));
+    d.write("repo/.claude/settings.local.json", &setting(&projects));
+    assert_eq!(memory(2), Some(projects));
+    assert_eq!(memory(5), Some(users));
+    d.write("config/settings.json", &setting(&d.0.join("nothing-yet")));
+    assert_eq!(memory(5), None);
+}
+
+#[test]
 fn copilot() {
     let d = Dir::new("copilot");
     let id = "fc159ed7-e832-4502-bf8e-5888ae5ebf3a";
@@ -179,10 +231,19 @@ fn codex() {
     assert_eq!(s.created, Some(ts("2026-12-09T07:38:32Z")));
     assert_eq!(s.state, d.0.join("sessions/2026/12/09"));
     assert!(s.files.is_none());
-    assert_eq!(s.dir(Dest::Files), (Dest::Cwd, Path::new("/home/u")));
+    assert_eq!(s.dir(Dest::Files), Some((Dest::Cwd, Path::new("/home/u"))));
     let u = by_id(&sessions, unindexed);
     assert_eq!(u.title, "Hello?");
     assert_eq!(u.cwd.as_deref(), Some(Path::new("/src/h")));
+
+    let memory = || by_id(&codex::scan_in(&d.0, &d.0), indexed).memory.clone();
+    assert_eq!(memory(), None);
+    d.write("memories_v2/MEMORY.md", "x");
+    assert_eq!(memory(), Some(d.0.join("memories_v2")));
+    d.write("memories/MEMORY.md", "x");
+    assert_eq!(memory(), Some(d.0.join("memories")));
+    d.write("config.toml", "[memories]\nversion = \"v2\"\n");
+    assert_eq!(memory(), Some(d.0.join("memories_v2")));
 }
 
 #[test]
@@ -212,6 +273,11 @@ fn opencode() {
     let old = by_id(&sessions, "ses_old");
     assert_eq!(old.cwd.as_deref(), Some(Path::new("/src/g")));
     assert_eq!(old.updated, util::millis(1764830443983).unwrap());
+    // OpenCode makes these directories before there is anything in them.
+    std::fs::create_dir_all(d.0.join("files/memory/projects")).unwrap();
+    assert_eq!(opencode::scan_in(&d.0)[0].memory, None);
+    d.write("files/memory/projects/t/notes.md", "x");
+    assert_eq!(opencode::scan_in(&d.0)[0].memory, Some(d.0.join("files/memory")));
 }
 
 #[test]
@@ -231,6 +297,8 @@ fn gemini() {
     let hash = "a".repeat(64);
     d.write(&format!("tmp/{hash}/chats/session-2025-01-01T00-00-legacy01.json"), r#"{"sessionId":"legacy-1","startTime":"2025-01-01T00:00:00Z","lastUpdated":"2025-01-01T00:05:00Z","summary":"Legacy chat","messages":[]}"#);
     d.write("projects.json", r#"{"projects":{"/work/acd":"acd"}}"#);
+    d.write("tmp/acd/memory/MEMORY.md", "x");
+    d.write(&format!("tmp/{hash}/memory/.extraction-state.json"), "{}");
 
     let sessions = gemini::scan_in(&d.0);
     assert_eq!(sessions.len(), 2, "{sessions:#?}");
@@ -239,9 +307,11 @@ fn gemini() {
     assert_eq!(s.cwd.as_deref(), Some(Path::new("/work/acd")));
     assert_eq!(s.updated, ts("2099-01-01T00:00:00Z"));
     assert_eq!(s.files, Some(d.0.join("tmp/acd").join(id)));
+    assert_eq!(s.memory, Some(d.0.join("tmp/acd/memory")));
     let legacy = by_id(&sessions, "legacy-1");
     assert_eq!(legacy.title, "Legacy chat");
     assert!(legacy.cwd.is_none());
+    assert!(legacy.memory.is_none());
 }
 
 #[test]
@@ -266,6 +336,17 @@ fn qwen() {
     assert_eq!(s.cwd.as_deref(), Some(Path::new("/work/q")));
     assert_eq!(s.created, Some(ts("2026-12-14T01:00:00Z")));
     assert_eq!(by_id(&sessions, other).title, "just a prompt");
+
+    let tree = "5d2c0000-0000-4000-8000-000000000004";
+    d.write(&format!("{chats}/{tree}.jsonl"), "{\"cwd\":\"/work/q/.qwen/worktrees/t\",\"type\":\"user\"}\n");
+    let memory = |id: &str| by_id(&qwen::scan_in(&d.0), id).memory.clone();
+    assert_eq!(memory(id), None);
+    d.write("memories/user.md", "x");
+    assert_eq!(memory(id), Some(d.0.join("memories")));
+    // Named with the start of the SHA-256 of "/work/q".
+    d.write("projects/-work-q-63db4a1ac5d0d87a/memory/MEMORY.md", "x");
+    assert_eq!(memory(id), Some(d.0.join("projects/-work-q-63db4a1ac5d0d87a/memory")));
+    assert_eq!(memory(tree), memory(id));
 }
 
 #[test]
@@ -279,9 +360,21 @@ fn goose() {
          insert into sessions values ('20250708_130943', '', 'Imported', '/home/u', '2025-07-08T03:09:43Z', '2025-07-08T03:10:00Z', 'user', null);
          insert into sessions values ('20261214_2', 'Sub', '', '/src/g', '2026-12-14 01:00:00', '2026-12-14 02:00:00', 'sub_agent', null);",
     );
-    let sessions = goose::scan_in(&d.0.join("db"));
-    assert_eq!(sessions.len(), 2, "{sessions:#?}");
+    let project = d.write("proj/.goose/memory/style.txt", "x");
+    let global = d.write("config/memory/me.txt", "x");
+    let (project, global) = (project.parent().unwrap(), global.parent().unwrap());
+    d.db(
+        "db/sessions.db",
+        &format!(
+            "insert into sessions values ('20261214_3', 'Here', '', '{}', '2026-12-14 01:00:00', '2026-12-14 02:00:00', 'user', null);",
+            d.0.join("proj").display()
+        ),
+    );
+    let sessions = goose::scan_in(&d.0.join("db"), global);
+    assert_eq!(sessions.len(), 3, "{sessions:#?}");
+    assert_eq!(by_id(&sessions, "20261214_3").memory.as_deref(), Some(project));
     let s = by_id(&sessions, "20261214_1");
+    assert_eq!(s.memory.as_deref(), Some(global));
     assert_eq!(s.title, "Fix tests");
     assert_eq!(s.updated, ts("2026-12-14T02:00:00Z"));
     assert_eq!(by_id(&sessions, "20250708_130943").title, "Imported");
@@ -290,11 +383,12 @@ fn goose() {
         "legacy/20250708_130706.jsonl",
         "{\"working_dir\":\"/home/u\",\"description\":\"Basic greeting\"}\n{\"role\":\"user\"}\n",
     );
-    let legacy = goose::scan_in(&d.0.join("legacy"));
+    let legacy = goose::scan_in(&d.0.join("legacy"), &d.0.join("none"));
     assert_eq!(legacy.len(), 1);
     assert_eq!(legacy[0].title, "Basic greeting");
     assert_eq!(legacy[0].cwd.as_deref(), Some(Path::new("/home/u")));
     assert!(legacy[0].created.is_some());
+    assert!(legacy[0].memory.is_none());
 }
 
 #[test]
@@ -319,14 +413,20 @@ fn cursor() {
         &format!("create table meta (key text, value text); insert into meta values ('0', '{empty}');"),
     );
     d.write("data/projects/src-c/agent-transcripts/chat-1/chat-1.jsonl", "{}\n");
-    let sessions = cursor::scan_in(&d.0, &d.0.join("data"));
+    let stores = d.0.join("stores");
+    d.write("stores/chat-1/files/memory/MEMORY.md", "x");
+    d.write("stores/t3-u12/files/memory/MEMORY.md", "x");
+    d.write("stores/t3/files/memory/MEMORY.md", "x");
+    let sessions = cursor::scan_in(&d.0, &d.0.join("data"), &stores);
     assert_eq!(sessions.len(), 2, "{sessions:#?}");
     let s = by_id(&sessions, "chat-1");
     assert_eq!(s.title, "Refactor");
     assert!(s.transcript.is_some());
     assert_eq!(s.cwd.as_deref(), Some(Path::new("/src/c")));
     assert_eq!(s.updated, util::millis(1796000100000).unwrap());
+    assert_eq!(s.memory, Some(stores.join("chat-1/files/memory")));
     assert_eq!(by_id(&sessions, "chat-4").title, "From store");
+    assert_eq!(by_id(&sessions, "chat-4").memory, Some(stores.join("t3-u12/files/memory")));
 }
 
 #[test]
@@ -413,12 +513,12 @@ fn pi() {
 fn kiro() {
     let d = Dir::new("kiro");
     d.write(
-        "0123456789abcdef/sess-1/session.json",
+        "sessions/0123456789abcdef/sess-1/session.json",
         r#"{"id":"sess-1","title":"Kiro work","workspacePaths":["/src/k"],"createdAt":"2026-12-14T00:00:00Z","lastModifiedAt":"2026-12-14T01:00:00Z"}"#,
     );
-    d.write("0123456789abcdef/sess-2/session.json", r#"{"id":"sess-2","parentSessionId":"sess-1"}"#);
+    d.write("sessions/0123456789abcdef/sess-2/session.json", r#"{"id":"sess-2","parentSessionId":"sess-1"}"#);
     d.write(
-        "cli/7c0e0000-0000-4000-8000-000000000007.json",
+        "sessions/cli/7c0e0000-0000-4000-8000-000000000007.json",
         r#"{"title":"Old Kiro","cwd":"/src/o","created_at":1796000000,"updated_at":1796000100}"#,
     );
     let sessions = kiro::scan_in(&d.0);
@@ -426,8 +526,14 @@ fn kiro() {
     let s = by_id(&sessions, "sess-1");
     assert_eq!(s.cwd.as_deref(), Some(Path::new("/src/k")));
     assert_eq!(s.updated, ts("2026-12-14T01:00:00Z"));
-    assert_eq!(s.state, d.0.join("0123456789abcdef/sess-1"));
+    assert_eq!(s.state, d.0.join("sessions/0123456789abcdef/sess-1"));
     let old = by_id(&sessions, "7c0e0000-0000-4000-8000-000000000007");
     assert_eq!(old.title, "Old Kiro");
     assert_eq!(old.updated, util::seconds(1796000100).unwrap());
+
+    let memory = || kiro::scan_in(&d.0)[0].memory.clone();
+    assert_eq!(memory(), None);
+    std::fs::create_dir_all(d.0.join("memories")).unwrap();
+    d.write("identities/me/memories/a.md", "x");
+    assert_eq!(memory(), Some(d.0.join("identities/me/memories")));
 }

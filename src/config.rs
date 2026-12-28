@@ -201,7 +201,7 @@ pub fn parse(text: &str) -> Result<Config, String> {
             Action::ALL
                 .into_iter()
                 .find(|a| a.name() == name)
-                .ok_or_else(|| format!("action {name:?}: use files, state, cwd, resume, read or id"))?,
+                .ok_or_else(|| format!("action {name:?}: use files, state, cwd, memory, resume, read or id"))?,
         ),
     };
     let height = match file.height {
@@ -283,7 +283,7 @@ pub fn template() -> String {
 # Options on the command line and ACD_* variables come before these.
 
 # What enter does in the picker at first, and what --latest does: files, state, cwd,
-# resume, read or id.
+# memory, resume, read or id.
 # action = "files"
 
 # Which agents' sessions to list, all of them if not set.

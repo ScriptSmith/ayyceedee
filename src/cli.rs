@@ -33,6 +33,8 @@ What enter does (--to, --resume, --read, --id; tab and shift-tab in the picker):
             agents that keep none, the directory the session ran in
   state     go to where the agent keeps the session's transcript and other records
   cwd       go to the directory the session ran in
+  memory    go to where the agent keeps what it remembers between sessions: for the session's
+            project, or if it has nothing for that, for all your projects
   resume    run the session's agent on it, in the directory it ran in, and stay there when
             the agent exits
   read      show the session's conversation in your pager
@@ -104,6 +106,7 @@ Examples:
   acd -a claude,copilot -s 2d only Claude Code and Copilot sessions from the last two days
   acd --on yesterday -t cwd   go to where one of yesterday's sessions ran
   acd -L -t state             go to where the newest session's transcript is
+  acd -L -H -t memory         go to what an agent remembers about this directory's project
   acd -m webhook              find the sessions in which a webhook came up
   acd -r -L -H                resume the newest session that ran in this directory
   acd --id -c -L -a codex     copy the ID of the newest Codex session
@@ -115,8 +118,8 @@ Examples:
 #[command(
     name = "acd",
     version,
-    about = "cd into your coding agents' sessions: their scratch, state and working directories",
-    long_about = "cd into your coding agents' sessions: their scratch, state and working directories.\n\n\
+    about = "cd into your coding agents' sessions: their scratch, state, working and memory directories",
+    long_about = "cd into your coding agents' sessions: their scratch, state, working and memory directories.\n\n\
         ayyceedee lists the sessions of Claude Code, Codex, GitHub Copilot CLI, OpenCode, Gemini CLI, \
         Qwen Code, Goose, Cursor CLI, Crush, Factory Droid, Pi and Kiro CLI on this machine, \
         newest first. Choose one to go to one of its directories, resume it in its agent, or \
@@ -206,7 +209,8 @@ pub struct Pick {
     )]
     pub agents: Vec<Agent>,
 
-    /// Which of the session's directories to go to: files (the default), state or cwd
+    /// Which of the session's directories to go to: files (the default), state, cwd
+    /// or memory
     #[arg(short, long, value_enum, env = "ACD_TO", value_name = "WHERE", hide_possible_values = true)]
     pub to: Option<Dest>,
 
@@ -304,6 +308,7 @@ mod tests {
         assert!(cli.pick.since.is_some());
         assert_eq!(cli.pick.to, None);
         assert_eq!(parse(&["-t", "cwd"]).unwrap().pick.to, Some(Dest::Cwd));
+        assert_eq!(parse(&["-t", "memory"]).unwrap().pick.to, Some(Dest::Memory));
         assert!(parse(&["--id", "-r"]).is_err());
         assert!(matches!(parse(&["init", "zsh"]).unwrap().command, Some(Command::Init(_))));
         assert!(matches!(parse(&["agents"]).unwrap().command, Some(Command::Agents)));

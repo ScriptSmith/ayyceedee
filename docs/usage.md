@@ -25,7 +25,7 @@ Without the function, ayyceedee prints the directory, so `cd "$(acd)"` works too
 
 The picker lists sessions newest first, with each session's agent, how long ago it was active, the directory it ran in and its title. It shows 20 at a time; `--height` or the `height` setting changes that, to a number of sessions or a percentage of the terminal, and `100%` fills the screen.
 
-A mark beside the agent shows sessions that are open in their agents now: ● for one the agent is working on, ○ for one that is waiting for you, and ◎ for one that is open, doing whatever it is doing. Claude Code and Copilot say which of their sessions are open; the other agents don't, so their sessions get no mark. The line at the bottom says the same of the selected session in words, such as "Claude Code is waiting for you", or "not open" for a Claude Code or Copilot session that isn't. `status = false` turns the marks and the words off.
+A mark beside the agent shows sessions that are open in their agents now: ● for one the agent is working on, ○ for one that is waiting for you, and ◎ for one that is open, doing whatever it is doing. Claude Code and Copilot say which of their sessions are open; the other agents don't, so their sessions get no mark. The line at the bottom says the same of the selected session in words, such as "Claude Code is waiting for you", or only "waiting for you" on a terminal narrower than 120 columns, and "not open" for a Claude Code or Copilot session that isn't. `status = false` turns the marks and the words off.
 
 Ctrl-/ shows the selected session's conversation beside the list, with its title, ID, directory and times, or over the list on a narrow terminal. Shift-Up and Shift-Down scroll it. When searching what was said, it opens at the message that matched, with the match highlighted. `preview = true` shows it from the start.
 
@@ -54,11 +54,13 @@ The line at the bottom shows what Enter will do: the directory, the command that
 | `files` | `-t files`, the default | goes to the session's scratch or artifact directory | its path |
 | `state` | `-t state` | goes to where the agent keeps the session's transcript and other records | its path |
 | `cwd` | `-t cwd` | goes to the directory the session ran in | its path |
+| `memory` | `-t memory` | goes to where the agent keeps what it remembers between sessions | its path |
 | `resume` | `-r` | runs the agent on the session | `cd DIR && COMMAND` |
 | `read` | `--read` | shows the conversation in `$PAGER` or `less` | the conversation |
 | `id` | `--id` | prints the session's ID | the ID |
 
 - `files` makes the directory if it doesn't exist yet, as Claude Code does, private to you. For agents that keep none, it is the directory the session ran in.
+- `memory` is the agent's memory of the project the session ran in, or if it has saved none, what it remembers for all your projects. When it has saved neither, or keeps no memory directory, Enter does nothing, and `acd -L -t memory` stops with an error. [how-it-works.md](how-it-works.md#memory-directories) says where each agent's is.
 - `resume` runs the agent in the directory the session ran in. When the agent exits, the shell function leaves you in that directory, and ayyceedee exits with the agent's status. Ctrl-C goes to the agent, as it would if you had run it yourself. The `resume` setting changes the command for an agent.
 - `read` shows your prompts and the agent's replies, without tool calls, tool output or reasoning. Through a pipe, it prints them.
 
@@ -75,15 +77,16 @@ On a terminal, `--list` prints columns cut to fit. Through a pipe, it prints a l
 1. agent, such as `claude`
 2. session ID
 3. when it was last active, in UTC, such as `2026-12-14T06:59:53.096Z`
-4. the directory for `--to`, the scratch or artifact directory by default
+4. the directory for `--to`, the scratch or artifact directory by default; empty for `-t memory` when there is none
 5. title, with tabs and line breaks turned into spaces
 6. with `--messages`, what was said that matched
 
-`--json` prints a JSON object for each session, one to a line, with every field: `agent`, `id`, `title`, `cwd`, `created`, `updated`, `files`, `state`, `transcript`, `running`, `dir`, `resume` (the command, as a list of words) and `match`.
+`--json` prints a JSON object for each session, one to a line, with every field: `agent`, `id`, `title`, `cwd`, `created`, `updated`, `files`, `state`, `memory`, `transcript`, `running`, `dir`, `resume` (the command, as a list of words) and `match`.
 
 ```sh
 acd -l -a codex -s 1w | cut -f2               # the IDs of this week's Codex sessions
 acd -l -t cwd | cut -f4 | sort -u             # every directory a session ran in
+acd --json | jq -r '.memory // empty' | sort -u   # every memory directory they have
 acd --json | jq -r 'select(.running) | .id'   # the sessions open now
 ```
 
@@ -130,7 +133,7 @@ Created by ayyceedee, it has every setting commented out:
 
 ```toml
 # What enter does in the picker at first, and what --latest does: files, state, cwd,
-# resume, read or id.
+# memory, resume, read or id.
 action = "files"
 
 # Which agents' sessions to list, all of them if not set.
@@ -190,7 +193,7 @@ With `icons = "unicode"`, each agent gets a symbol that most fonts have: ✻ Cla
 | Option | |
 |---|---|
 | `-a`, `--agent AGENT` | only these agents; separate them with commas or repeat the option (`ACD_AGENTS`) |
-| `-t`, `--to WHERE` | `files`, `state` or `cwd` (`ACD_TO`) |
+| `-t`, `--to WHERE` | `files`, `state`, `cwd` or `memory` (`ACD_TO`) |
 | `-s`, `--since WHEN` | sessions active since WHEN |
 | `-u`, `--until WHEN` | sessions that started before WHEN |
 | `--on DAY` | sessions active on DAY |

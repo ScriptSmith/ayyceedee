@@ -402,8 +402,8 @@ fn print_tabs(sessions: &[Session], hits: &[Option<Hit>], dest: Dest) {
     let clean = |t: &str| t.replace(['\t', '\n', '\r'], " ");
     let mut out = io::stdout().lock();
     for (i, s) in sessions.iter().enumerate() {
-        let mut line =
-            format!("{}\t{}\t{:.3}\t{}\t{}", s.agent.name(), s.id, s.updated, s.dir(dest).1.display(), clean(&s.title));
+        let dir = s.dir(dest).map(|(_, dir)| dir.display().to_string()).unwrap_or_default();
+        let mut line = format!("{}\t{}\t{:.3}\t{dir}\t{}", s.agent.name(), s.id, s.updated, clean(&s.title));
         if let Some(hit) = hits.get(i).and_then(Option::as_ref) {
             line.push('\t');
             line.push_str(&clean(&hit.line));
@@ -419,7 +419,7 @@ fn print_json(sessions: &[Session], hits: &[Option<Hit>], dest: session::Dest) {
     struct Entry<'a> {
         #[serde(flatten)]
         session: &'a Session,
-        dir: &'a Path,
+        dir: Option<&'a Path>,
         #[serde(skip_serializing_if = "Option::is_none")]
         resume: Option<Vec<String>>,
         #[serde(rename = "match", skip_serializing_if = "Option::is_none")]
@@ -436,7 +436,7 @@ fn print_json(sessions: &[Session], hits: &[Option<Hit>], dest: session::Dest) {
             .get(i)
             .and_then(Option::as_ref)
             .map(|h| Said { from: if h.user { "you" } else { "agent" }, text: &h.line });
-        let entry = Entry { session: s, dir: s.dir(dest).1, resume: s.resume_command(), hit };
+        let entry = Entry { session: s, dir: s.dir(dest).map(|(_, dir)| dir), resume: s.resume_command(), hit };
         if serde_json::to_writer(&mut out, &entry).is_err() || writeln!(out).is_err() {
             return;
         }

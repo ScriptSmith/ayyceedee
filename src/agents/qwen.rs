@@ -1,7 +1,10 @@
 //! Qwen Code keeps each session in ~/.qwen/projects/<project>/chats/<id>.jsonl, with sidecar
-//! files such as <id>.title.json next to it.
+//! files such as <id>.title.json next to it. What it remembers of a project is in
+//! ~/.qwen/projects/<project>-<hash>/memory, and of all of them in ~/.qwen/memories.
 
 use std::path::{Path, PathBuf};
+
+use sha2::{Digest, Sha256};
 
 use super::{Location, each};
 use crate::session::{Agent, Session, Transcript};
@@ -39,10 +42,10 @@ pub fn scan_in(runtime: &Path) -> Vec<Session> {
             }
         }
     }
-    each(&files, |p| read(p))
+    each(&files, |p| read(p, runtime))
 }
 
-fn read(path: &Path) -> Option<Session> {
+fn read(path: &Path, runtime: &Path) -> Option<Session> {
     let id = path.file_stem()?.to_str()?;
     let chats = path.parent()?;
     let sidecar = |kind: &str| util::read_json(&chats.join(format!("{id}.{kind}.json")));
@@ -68,5 +71,36 @@ fn read(path: &Path) -> Option<Session> {
     s.cwd = first.as_ref().and_then(|f| util::str_of(f, "cwd")).map(PathBuf::from);
     s.created = first.as_ref().and_then(|f| f.get("timestamp")).and_then(util::json_time);
     s.transcript = Some(Transcript::File(path.to_path_buf()));
+    s.memory = memory(runtime, chats.parent()?, s.cwd.as_deref());
     Some(s)
+}
+
+/// Where Qwen Code keeps its memory: in a directory of the project's own, in the project with
+/// QWEN_CODE_MEMORY_LOCAL, beside the chats in older versions, or for all projects.
+fn memory(runtime: &Path, project_dir: &Path, cwd: Option<&Path>) -> Option<PathBuf> {
+    // A session in a worktree records that as its directory, and is kept with the project's.
+    let name = project_dir.file_name()?.to_str()?;
+    let root = cwd.and_then(|cwd| cwd.ancestors().find(|d| dashed(d) == name));
+    let own = root.map(|root| runtime.join("projects").join(project_key(root)).join("memory"));
+    let local = root.map(|root| root.join(".qwen").join("memory"));
+    super::memory(own.into_iter().chain(local).chain([project_dir.join("memory"), runtime.join("memories")]))
+}
+
+fn dashed(path: &Path) -> String {
+    util::dashed(&normal(path))
+}
+
+/// The name of a project's memory directory: its path with dashes, cut to 120 characters, and
+/// the start of the path's SHA-256, since different paths can be the same with dashes.
+fn project_key(root: &Path) -> String {
+    let digest = Sha256::digest(normal(root).to_string_lossy().as_bytes());
+    let hash: String = digest[..8].iter().map(|b| format!("{b:02x}")).collect();
+    let mut key = dashed(root);
+    key.truncate(120);
+    format!("{key}-{hash}")
+}
+
+/// Qwen Code takes paths in lower case on Windows.
+fn normal(path: &Path) -> PathBuf {
+    if cfg!(windows) { path.to_string_lossy().to_lowercase().into() } else { path.to_path_buf() }
 }

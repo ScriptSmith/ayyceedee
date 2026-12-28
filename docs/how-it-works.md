@@ -19,7 +19,7 @@
 
 `acd agents` shows where it looks on this machine, how many sessions it found and whether each agent is installed.
 
-ayyceedee follows the environment variables that move these directories, such as `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_TMPDIR`, `CODEX_HOME`, `COPILOT_HOME`, `XDG_DATA_HOME`, `GEMINI_CLI_HOME`, `QWEN_HOME`, `GOOSE_PATH_ROOT`, `CURSOR_CONFIG_DIR`, `CRUSH_GLOBAL_DATA`, `FACTORY_HOME_OVERRIDE`, `PI_CODING_AGENT_DIR` and `KIRO_HOME`.
+ayyceedee follows the environment variables that move these directories, such as `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_TMPDIR`, `CODEX_HOME`, `COPILOT_HOME`, `XDG_DATA_HOME`, `GEMINI_CLI_HOME`, `QWEN_HOME`, `GOOSE_PATH_ROOT`, `CURSOR_CONFIG_DIR`, `CURSOR_AGENT_STORE_DIR`, `CRUSH_GLOBAL_DATA`, `FACTORY_HOME_OVERRIDE`, `PI_CODING_AGENT_DIR` and `KIRO_HOME`.
 
 It leaves out subagent sessions, sessions an agent has archived, and sessions that were closed before anything was asked.
 
@@ -32,6 +32,27 @@ Claude Code names a session's scratchpad directory after the first eight bytes o
 `<tmp>` is `$CLAUDE_CODE_TMPDIR`, or else `/tmp` on macOS and the system's temporary directory elsewhere (`$TMPDIR` on Linux, `%TEMP%` on Windows).
 
 Claude Code keeps scratchpads only for sessions signed in to claude.ai or the Anthropic API. Scratchpads with files in them whose transcripts are gone appear as "(no transcript)".
+
+## Memory directories
+
+| Agent | For the project | For all projects |
+|---|---|---|
+| Claude Code | `~/.claude/projects/<project>/memory` | none |
+| Gemini CLI | `~/.gemini/tmp/<project>/memory` | none |
+| Qwen Code | `~/.qwen/projects/<project>-<hash>/memory` | `~/.qwen/memories` |
+| Goose | `.goose/memory` where the session ran | `~/.config/goose/memory` |
+| Codex CLI | none | `~/.codex/memories` or `~/.codex/memories_v2` |
+| OpenCode | none | `~/.local/share/opencode/files/memory`, with its `home_memory` flag on |
+| Kiro CLI | none | `~/.kiro/memories`, or `~/.kiro/identities/<user>/memories` with memory sync on |
+| Cursor CLI | none | `~/.local/state/cursor/agent-stores/cursor_agent_stores/<user>/files/memory` |
+
+ayyceedee takes the project's directory if there is a file in it, and otherwise the one for all projects. Agents make these directories before they have anything to remember, so an empty one, or one with only hidden files, counts as none. Cursor can also keep memory for a single chat, beside the user's in a directory named after the chat, and ayyceedee takes that first.
+
+Copilot's memories are in your GitHub account and Crush's are in its sessions' database, so there is no directory to go to. ayyceedee found no memory of their own for Droid or Pi.
+
+Claude Code names its transcripts' directory after the directory a session ran in, but its memory's after the git repository, so worktrees and subdirectories share one. ayyceedee reads `.git` to find the repository, and looks beside the transcript when there is no memory there. If you have moved memory with the `autoMemoryDirectory` setting, it follows that in your settings and the project's, but not in managed settings or ones given with `--settings`.
+
+Memory can outlast the sessions it came from. ayyceedee lists sessions, so it can't take you to a project's memory once the last of its transcripts is gone.
 
 ## Which sessions are open
 

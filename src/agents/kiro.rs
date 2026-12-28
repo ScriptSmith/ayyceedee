@@ -1,5 +1,7 @@
 //! Kiro CLI keeps each session in ~/.kiro/sessions/<workspace hash>/<id>/, with its details in
-//! session.json, and in older versions as ~/.kiro/sessions/cli/<id>.json.
+//! session.json, and in older versions as ~/.kiro/sessions/cli/<id>.json. What it remembers of
+//! all projects is in ~/.kiro/memories, or in ~/.kiro/identities/<user>/memories when it syncs
+//! that with the user's account.
 
 use std::path::{Path, PathBuf};
 
@@ -16,12 +18,12 @@ pub fn locations() -> Vec<Location> {
 }
 
 pub fn scan() -> Vec<Session> {
-    scan_in(&home().join("sessions"))
+    scan_in(&home())
 }
 
-pub fn scan_in(dir: &Path) -> Vec<Session> {
+pub fn scan_in(home: &Path) -> Vec<Session> {
     let mut found: Vec<PathBuf> = Vec::new();
-    for bucket in super::subdirs(dir) {
+    for bucket in super::subdirs(&home.join("sessions")) {
         if bucket.file_name().is_some_and(|n| n == "cli") {
             found.extend(
                 super::entries(&bucket)
@@ -33,7 +35,11 @@ pub fn scan_in(dir: &Path) -> Vec<Session> {
             found.extend(super::subdirs(&bucket).into_iter().map(|d| d.join("session.json")));
         }
     }
-    each(&found, |p| read(p))
+    let mut memories = vec![home.join("memories")];
+    memories.extend(super::subdirs(&home.join("identities")).iter().map(|user| user.join("memories")));
+    // Turning syncing on or off leaves the other's behind.
+    let memory = super::memory(super::newest_first(memories));
+    each(&found, |p| read(p)).into_iter().map(|s| Session { memory: memory.clone(), ..s }).collect()
 }
 
 fn read(path: &Path) -> Option<Session> {

@@ -2,7 +2,9 @@
 
 Checked on 2026-12-14. Each claim links to an official docs page, a changelog, or source code at a fixed commit; the commit or version is named in the section's "Checked against" line. For the closed-source agents (Claude Code, GitHub Copilot CLI, Cursor CLI, Factory Droid, Kiro CLI), claims the docs don't cover cite the shipped package or binary by version and quote the string found there. Those packages were only searched as text, never run. A claim that starts with "Unverified:" has no citable source.
 
-Every section has the same five parts: the data root and what moves it, the session files and their fields, per-session scratch or artifact directories, where prompt and reply text lives, and how to resume a session.
+The Memory parts were checked on 2026-12-28, against the commits and versions they name.
+
+Every section has the same six parts: the data root and what moves it, the session files and their fields, per-session scratch or artifact directories, where the agent keeps what it remembers between sessions, where prompt and reply text lives, and how to resume a session.
 
 - [Claude Code](#claude-code)
 - [Codex CLI](#codex-cli)
@@ -53,6 +55,12 @@ Checked against: docs at code.claude.com (fetched 2026-12-14), [CHANGELOG.md at 
 - `<tmp>/claude-<uid>/<project>/<session>/` still exists in current versions for background task output, `tasks/<id>.output` ([Docs: Task output swap refused](https://code.claude.com/docs/en/errors#task-output-swap-refused)), and per-session pasted `images/` ([Docs: Cleaned up automatically](https://code.claude.com/docs/en/claude-directory#cleaned-up-automatically)).
 - Plan files go to `~/.claude/plans/`, or the `plansDirectory` setting relative to the project root ([Docs: plansDirectory](https://code.claude.com/docs/en/settings-reference#plansdirectory)). Checkpoint snapshots are in `file-history/<session>/` ([Docs: Cleaned up automatically](https://code.claude.com/docs/en/claude-directory#cleaned-up-automatically)).
 
+### Memory
+
+- Auto memory is in `projects/<project>/memory/`, where `<project>` comes from the git repository, so its worktrees and subdirectories share one. Outside a repository it is the project root ([Docs: Storage location](https://code.claude.com/docs/en/memory#storage-location)). For the 268 sessions with transcripts on this machine, the directory ayyceedee finds is the one that `git rev-parse --git-common-dir` leads to, or else the one beside the transcript.
+- `autoMemoryDirectory`, an absolute path or one starting with `~/`, moves it, from any settings file ([Docs: autoMemoryDirectory](https://code.claude.com/docs/en/settings-reference#automemorydirectory)). Local settings come before shared project settings, and those before the user's ([Docs: Settings precedence](https://code.claude.com/docs/en/settings#settings-precedence)). In a repository, the local file is at the main checkout's root ([Docs: Where Claude Code keeps the local file](https://code.claude.com/docs/en/settings#where-claude-code-keeps-the-local-file-in-a-git-repository)).
+- Unverified: which name a worktree of a bare repository gets. ayyceedee takes the worktree's own.
+
 ### Message text
 
 - Conversation records have `type` `"user"` or `"assistant"` and carry `uuid`, `parentUuid`, `sessionId`, `timestamp`, `cwd`, `isSidechain`, and `message` ([sessions.py#L855-L863](https://github.com/anthropics/claude-agent-sdk-python/blob/fbab8c5abe4a66b2059db7210ac15158f542d6b6/src/claude_agent_sdk/_internal/sessions.py#L855-L863)).
@@ -101,6 +109,11 @@ Checked against: openai/codex@91a93b32 (2026-12-14), the Codex docs (developers.
 - The TUI's inline visualizations use `$CODEX_HOME/visualizations/YYYY/MM/DD/<thread id>/`, with the date taken from the UUIDv7 thread ID. ([inline_visualization.rs#L85-L104](https://github.com/openai/codex/blob/91a93b32ab8c5912135977df3d06accf9bd0258f/codex-rs/tui/src/inline_visualization.rs#L85-L104))
 - TUI attachments and approved plans go to `$CODEX_HOME/attachments/<random uuid>/`, which is not keyed by session. ([attachment_files.rs#L9-L54](https://github.com/openai/codex/blob/91a93b32ab8c5912135977df3d06accf9bd0258f/codex-rs/tui/src/attachment_files.rs#L9-L54))
 
+### Memory
+
+- `$CODEX_HOME/memories/` (v1) or `$CODEX_HOME/memories_v2/` (v2), shared by all projects ([memory_version.rs#L15-L22](https://github.com/openai/codex/blob/966b4b198f0ab6743ef3b98460abec5cd198d910/codex-rs/protocol/src/memory_version.rs#L15-L22), [Docs: Local memory storage](https://learn.chatgpt.com/docs/customization/memories)).
+- `memories.version` in `config.toml` chooses one. Without it, Codex uses v2 when `memories/` doesn't exist and v1 when it does ([config/mod.rs#L4072-L4086](https://github.com/openai/codex/blob/966b4b198f0ab6743ef3b98460abec5cd198d910/codex-rs/core/src/config/mod.rs#L4072-L4086)).
+
 ### Message text
 
 - Every thread has `response_item` lines with `payload.type` `message`, `role` (`user`, `assistant` or `developer`) and `content[]` items of `{type:"input_text"|"output_text", text}`. Role `user` also carries injected context such as `<environment_context>` and AGENTS.md text, so Codex does not take titles from these lines. ([models.rs#L1145-L1170](https://github.com/openai/codex/blob/91a93b32ab8c5912135977df3d06accf9bd0258f/codex-rs/protocol/src/models.rs#L1145-L1170), [models.rs#L959-L991](https://github.com/openai/codex/blob/91a93b32ab8c5912135977df3d06accf9bd0258f/codex-rs/protocol/src/models.rs#L959-L991), [policy.rs#L92-L114](https://github.com/openai/codex/blob/91a93b32ab8c5912135977df3d06accf9bd0258f/codex-rs/rollout/src/policy.rs#L92-L114), [extract.rs#L268-L291](https://github.com/openai/codex/blob/91a93b32ab8c5912135977df3d06accf9bd0258f/codex-rs/state/src/extract.rs#L268-L291))
@@ -143,6 +156,10 @@ Checked against: docs.github.com Copilot CLI pages (December 2026), [github/copi
 - `plan.md` (plan), `checkpoints/` (compaction history) and `research/` (research reports) sit beside it ([Docs: Best practices](https://docs.github.com/en/copilot/how-tos/copilot-cli/cli-best-practices#automatic-context-window-management), [Docs: Researching with Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli/research-with-copilot-cli#considerations)).
 - `session.db` is a per-session SQLite database for the agent's sql tool, holding `todos` and `todo_deps` (1.0.125 help text: "Each session has its own SQLite database file, session.db in its session folder").
 
+### Memory
+
+- No local directory. The help text says "Memories belong to your GitHub account, so a separate `COPILOT_HOME` does not isolate them" (`prebuilds/linux-x64/cli-native.node` in 1.0.129).
+
 ### Message text
 - `events.jsonl` is one JSON event per line with envelope `{type, id, parentId, timestamp, data, agentId?}`; `agentId` is set only for sub-agent events ([session-events.ts#L7712-L7749](https://github.com/microsoft/copilot-sdk/blob/82a54abc7323c0f443ba67f38e8e21edde40f70c/nodejs/src/generated/session-events.ts#L7712-L7749)).
 - User prompt: `type: "user.message"`, text in `data.content` ("The user's message text as displayed in the timeline"); `data.transformedContent` is the model-side version ([session-events.ts#L7776-L7779](https://github.com/microsoft/copilot-sdk/blob/82a54abc7323c0f443ba67f38e8e21edde40f70c/nodejs/src/generated/session-events.ts#L7776-L7779), [#L7832-L7835](https://github.com/microsoft/copilot-sdk/blob/82a54abc7323c0f443ba67f38e8e21edde40f70c/nodejs/src/generated/session-events.ts#L7832-L7835)).
@@ -184,6 +201,10 @@ Checked against: anomalyco/opencode@a1c800a (dev, 2026-12-14; CLI package versio
 - No per-session scratch directory. Per-project or global state: git snapshots in `<data>/snapshot/<projectID>/<hash>` ([snapshot.ts#L104-L109](https://github.com/anomalyco/opencode/blob/a1c800ab43df03678b50fe00cd30c97686e48ffd/packages/core/src/snapshot.ts#L104-L109)), truncated tool output in `<data>/tool-output` ([tool-output.ts#L16](https://github.com/anomalyco/opencode/blob/a1c800ab43df03678b50fe00cd30c97686e48ffd/packages/core/src/tool-output.ts#L16), [#L71](https://github.com/anomalyco/opencode/blob/a1c800ab43df03678b50fe00cd30c97686e48ffd/packages/core/src/tool-output.ts#L71)), shell output in `<data>/shell/<projectID>` ([shell.ts#L58](https://github.com/anomalyco/opencode/blob/a1c800ab43df03678b50fe00cd30c97686e48ffd/packages/core/src/shell.ts#L58), [#L656](https://github.com/anomalyco/opencode/blob/a1c800ab43df03678b50fe00cd30c97686e48ffd/packages/core/src/shell.ts#L656)).
 - Published artifacts live in `<data>/artifacts/<artifactID>`, and the `artifact` table records the publishing `session_id` ([artifact.ts#L229-L230](https://github.com/anomalyco/opencode/blob/a1c800ab43df03678b50fe00cd30c97686e48ffd/packages/core/src/artifact.ts#L229-L230), [artifact/sql.ts#L8-L19](https://github.com/anomalyco/opencode/blob/a1c800ab43df03678b50fe00cd30c97686e48ffd/packages/core/src/artifact/sql.ts#L8-L19)).
 - Generated images and videos without a target path go to `<os.tmpdir()>/opencode/images/<sessionID>/` and `.../videos/<sessionID>/` ([image-generate.ts#L301](https://github.com/anomalyco/opencode/blob/a1c800ab43df03678b50fe00cd30c97686e48ffd/packages/core/src/tool/plugin/image-generate.ts#L301), [video-generate.ts#L436](https://github.com/anomalyco/opencode/blob/a1c800ab43df03678b50fe00cd30c97686e48ffd/packages/core/src/tool/plugin/video-generate.ts#L436), [global-roots.ts#L17](https://github.com/anomalyco/opencode/blob/a1c800ab43df03678b50fe00cd30c97686e48ffd/packages/util/src/global-roots.ts#L17)).
+
+### Memory
+
+- `<data>/files/memory/`, with a folder for each project in `projects/`, when the `home_memory` flag is on ([home-memory.ts#L74-L79](https://github.com/anomalyco/opencode/blob/730406d683bfbdaba14f32047fb4b9a8aa019650/packages/core/src/plugin/home-memory.ts#L74-L79)). The model names those folders, so ayyceedee goes to the directory above them. OpenCode makes the directories when it starts, before there is anything in them.
 
 ### Message text
 
@@ -234,6 +255,11 @@ Checked against: google-gemini/gemini-cli@1ae374f (2026-12-13, package version 0
 - The core `Storage` is built with the session ID. Plans, tasks and tracker then go to `tmp/<slug>/<sessionId>/plans`, `.../tasks` and `.../tracker`, and to `tmp/<slug>/plans` and so on when there is no session ID. ([config.ts#L1326](https://github.com/google-gemini/gemini-cli/blob/1ae374fd57f77d95d0860c506b7e0c235cc0e085/packages/core/src/config/config.ts#L1326), [storage.ts#L372-L384](https://github.com/google-gemini/gemini-cli/blob/1ae374fd57f77d95d0860c506b7e0c235cc0e085/packages/core/src/config/storage.ts#L372-L384), [storage.ts#L406-L411](https://github.com/google-gemini/gemini-cli/blob/1ae374fd57f77d95d0860c506b7e0c235cc0e085/packages/core/src/config/storage.ts#L406-L411))
 - The `general.plan.directory` setting moves plans to a directory resolved against the project root, which must stay inside it. ([storage.ts#L386-L404](https://github.com/google-gemini/gemini-cli/blob/1ae374fd57f77d95d0860c506b7e0c235cc0e085/packages/core/src/config/storage.ts#L386-L404), [Docs: configuration.md#L182-L188](https://github.com/google-gemini/gemini-cli/blob/1ae374fd57f77d95d0860c506b7e0c235cc0e085/docs/reference/configuration.md#L182-L188), [config.ts#L1134](https://github.com/google-gemini/gemini-cli/blob/1ae374fd57f77d95d0860c506b7e0c235cc0e085/packages/cli/src/config/config.ts#L1134))
 - Other per-session artifacts are truncated tool output in `tmp/<slug>/tool-outputs/session-<id>/` and the activity log `tmp/<slug>/logs/session-<id>.jsonl`. Deleting a session removes those plus `tmp/<slug>/<id>/`. ([fileUtils.ts#L841-L864](https://github.com/google-gemini/gemini-cli/blob/1ae374fd57f77d95d0860c506b7e0c235cc0e085/packages/core/src/utils/fileUtils.ts#L841-L864), [sessionOperations.ts#L59-L115](https://github.com/google-gemini/gemini-cli/blob/1ae374fd57f77d95d0860c506b7e0c235cc0e085/packages/core/src/utils/sessionOperations.ts#L59-L115), [Docs: session-management.md#L152-L156](https://github.com/google-gemini/gemini-cli/blob/1ae374fd57f77d95d0860c506b7e0c235cc0e085/docs/cli/session-management.md#L152-L156))
+
+### Memory
+
+- `tmp/<slug>/memory/`, beside the project's chats ([storage.ts#L332-L338](https://github.com/google-gemini/gemini-cli/blob/65067659da4db7a7f354379b7aa118b3cf2b749a/packages/core/src/config/storage.ts#L332-L338)). `.extraction.lock` and `.extraction-state.json` in it are records of the memory service, not memories ([memoryService.ts#L48-L49](https://github.com/google-gemini/gemini-cli/blob/65067659da4db7a7f354379b7aa118b3cf2b749a/packages/core/src/services/memoryService.ts#L48-L49)).
+- What it remembers for all projects is a file, `~/.gemini/GEMINI.md` ([Docs: auto-memory.md](https://github.com/google-gemini/gemini-cli/blob/65067659da4db7a7f354379b7aa118b3cf2b749a/docs/cli/auto-memory.md)).
 
 ### Message text
 
@@ -286,6 +312,13 @@ Checked against: QwenLM/qwen-code@9961bca (2026-12-14, `@qwen-code/qwen-code` 0.
 - Truncated tool output goes to the project-level `<runtime>/tmp/<sha256 of project root>/tool-results/`, which is shared by all sessions of that project. ([storage.ts#L629-L638](https://github.com/QwenLM/qwen-code/blob/9961bcae9b5da9e165a1f4759ed7e5eeabda2bb7/packages/core/src/config/storage.ts#L629-L638))
 - Unverified: `qwen serve` sessions may get "private session directories" under the Conversations root (`QWEN_CONVERSATIONS_DIR`, default `~/Documents/Qwen Code/Conversations`). I did not trace this past the docs. ([Docs: settings.md#L908](https://github.com/QwenLM/qwen-code/blob/9961bcae9b5da9e165a1f4759ed7e5eeabda2bb7/docs/users/configuration/settings.md#L908), [Docs: qwen-serve.md#L962](https://github.com/QwenLM/qwen-code/blob/9961bcae9b5da9e165a1f4759ed7e5eeabda2bb7/docs/users/qwen-serve.md#L962))
 
+### Memory
+
+- For a project: `<runtime>/projects/<key>/memory/`. The key is the project root with dashes, cut to 120 characters, then a dash and the first 16 hex digits of the root's SHA-256 ([memory/paths.ts#L97-L107](https://github.com/QwenLM/qwen-code/blob/83ecf57440fe63a179c88bd6419eb644c944b798/packages/core/src/memory/paths.ts#L97-L107), [utils/paths.ts#L406-L414](https://github.com/QwenLM/qwen-code/blob/83ecf57440fe63a179c88bd6419eb644c944b798/packages/core/src/utils/paths.ts#L406-L414)). Older versions used the chats' directory, without the hash ([memory/paths.ts#L118-L131](https://github.com/QwenLM/qwen-code/blob/83ecf57440fe63a179c88bd6419eb644c944b798/packages/core/src/memory/paths.ts#L118-L131)).
+- With `QWEN_CODE_MEMORY_LOCAL=1`: `<project root>/.qwen/memory/` ([memory/paths.ts#L133-L144](https://github.com/QwenLM/qwen-code/blob/83ecf57440fe63a179c88bd6419eb644c944b798/packages/core/src/memory/paths.ts#L133-L144)).
+- For all projects: `<runtime>/memories/` ([memory/paths.ts#L328-L330](https://github.com/QwenLM/qwen-code/blob/83ecf57440fe63a179c88bd6419eb644c944b798/packages/core/src/memory/paths.ts#L328-L330)).
+- Memory a team shares, in `<repository>/.qwen/team-memory/`, is part of the project's files, and ayyceedee leaves it out.
+
 ### Message text
 
 - User prompt: `{"type":"user", "message":{"role":"user","parts":[{"text":"..."}]}, "systemPayload"?:{"displayText":"...","hookContext":"..."}}`. When `displayText` is present it is the text the user saw, before expansion. ([chatRecordingService.ts#L3803-L3833](https://github.com/QwenLM/qwen-code/blob/9961bcae9b5da9e165a1f4759ed7e5eeabda2bb7/packages/core/src/services/chatRecordingService.ts#L3803-L3833), [user-input-record-payloads.ts#L9-L28](https://github.com/QwenLM/qwen-code/blob/9961bcae9b5da9e165a1f4759ed7e5eeabda2bb7/packages/core/src/services/user-input-record-payloads.ts#L9-L28), [transcript-records.ts#L239-L269](https://github.com/QwenLM/qwen-code/blob/9961bcae9b5da9e165a1f4759ed7e5eeabda2bb7/packages/core/src/utils/transcript-records.ts#L239-L269))
@@ -333,6 +366,11 @@ Checked against: block/goose@b87aff2 (2026-12-11, workspace version 1.63.0), its
 
 - None per session. The data directory has `sessions/` plus shared folders such as `projects/`, `models/` and the apps folder, and none of them is keyed by session. ([sources.rs#L70](https://github.com/block/goose/blob/b87aff279222ebf269f228651120043023c749bf/crates/goose/src/sources.rs#L70), [whisper.rs#L94](https://github.com/block/goose/blob/b87aff279222ebf269f228651120043023c749bf/crates/goose/src/dictation/whisper.rs#L94), [apps.rs#L138](https://github.com/block/goose/blob/b87aff279222ebf269f228651120043023c749bf/crates/goose/src/agents/platform_extensions/apps.rs#L138))
 
+### Memory
+
+- The built-in memory extension saves to `.goose/memory/` in the session's working directory, or `memory/` in goose's config directory for all projects ([memory/mod.rs#L133-L135](https://github.com/block/goose/blob/250d77def390b48065d22aa8841e1404361b69d8/crates/goose-mcp/src/memory/mod.rs#L133-L135), [memory/mod.rs#L205-L214](https://github.com/block/goose/blob/250d77def390b48065d22aa8841e1404361b69d8/crates/goose-mcp/src/memory/mod.rs#L205-L214), [Docs: memory-mcp.md#L57-L58](https://github.com/block/goose/blob/250d77def390b48065d22aa8841e1404361b69d8/documentation/docs/mcp/memory-mcp.md#L57-L58)).
+- It asks etcetera for the config directory itself, so `GOOSE_PATH_ROOT` doesn't move it: `${XDG_CONFIG_HOME:-~/.config}/goose` on Linux and macOS, `%APPDATA%\Block\goose\config` on Windows.
+
 ### Message text
 
 - Table `messages`: `session_id`, `role` (`"user"` or `"assistant"`), `content_json` (JSON array of content blocks), `created_timestamp INTEGER`, `metadata_json`. ([session_manager.rs#L1217-L1233](https://github.com/block/goose/blob/b87aff279222ebf269f228651120043023c749bf/crates/goose/src/session/session_manager.rs#L1217-L1233), [session_manager.rs#L2244-L2257](https://github.com/block/goose/blob/b87aff279222ebf269f228651120043023c749bf/crates/goose/src/session/session_manager.rs#L2244-L2257), [session_manager.rs#L857-L862](https://github.com/block/goose/blob/b87aff279222ebf269f228651120043023c749bf/crates/goose/src/session/session_manager.rs#L857-L862))
@@ -370,6 +408,13 @@ Checked against: Cursor CLI `2026.12.10-bbb5732`, the build that `https://cursor
 - Plans go to `~/.cursor/plans/<plan name>-<first 8 chars of conversation id>.plan.md`, a fixed path under the home directory that no env var moves (module `./src/utils/plan-utils.ts` in `5255.index.js`).
 - Transcripts go to `<data dir>/projects/<slug>/agent-transcripts/<chatId>/<chatId>.jsonl`, and sub-agents to `agent-transcripts/<parentId>/subagents/<id>.jsonl`. The slug is the workspace path with each run of non-alphanumerics replaced by `-` and the ends trimmed. Older layouts use `agent-transcripts/<id>.jsonl` or `.txt` (modules `../utils/dist/workspace-paths.js`, `../agent-transcript/dist/paths.js` in `324.index.js`, and `./src/transcript/cli-transcript-writer.ts` in `9637.index.js`, which sets `writeText:!1,writeJsonl:!0`).
 
+### Memory
+
+- Agent stores are in `<base>/cursor_agent_stores/<store id>/`, each with a `files/` directory that can hold `memory/MEMORY.md` (modules `../agent-store-ids/dist/index.js` and `../constants/dist/agent-store-memory-paths.js` in `index.js`, and the path functions in `9816.index.js`).
+- `<base>` is `CURSOR_AGENT_STORE_DIR`, or else `$XDG_STATE_HOME/cursor/agent-stores` or `~/.local/state/cursor/agent-stores` on Linux, `~/Library/Application Support/Cursor/AgentStores` on macOS and `%LOCALAPPDATA%\Cursor\AgentStores` on Windows (`9816.index.js`). ayyceedee doesn't look in the temporary directories Cursor falls back to.
+- A store ID is a UUID for a local agent, `u<number>` or `t<number>-u<number>` for a user and `t<number>` for a team (`../agent-store-ids/dist/index.js`).
+- Unverified: that a local agent's ID is its chat's, and that the CLI saves memories there without being asked to. There were no agent stores on this machine to check.
+
 ### Message text
 - Readable copy: each line of the transcript JSONL is `{"role":"user"|"assistant","message":{"content":[{"type":"text","text":"..."},{"type":"tool_use","name":"...","input":{...}}]}}`. The CLI drops system messages, folds thinking into the text block, and appends `{"type":"turn_ended",...}` lines (module `../agent-transcript/dist/index.js` in `324.index.js`: `const n={role:t.role,message:{content:r}};return JSON.stringify(n)`). The user text has injected context tags such as `<user_info>` and `<system_reminder>` stripped.
 - Source of truth: protobuf blobs in `store.db`. `meta['0'].latestRootBlobId` names a `ConversationStateStructure` blob (`1 root_prompt_messages_json` repeated blob ids, `8 turns` repeated blob ids). Each turn is a `ConversationTurnStructure` whose `agent_conversation_turn` has `1 user_message` and `2 steps` (blob ids). `UserMessage` has `1 text`, or `18 text_blob_id` for long text. A `ConversationStep` is one of `1 assistant_message` (`AssistantMessage`, `1 text`), `2 tool_call` or `3 thinking_message` (`1 text`) (module `../proto/dist/generated/agent/v1/agent_pb.js` in `index.js`, reader `getFullConversation` in `../agent-kv/dist/agent-store.js` in `4945.index.js`). Blob ids are SHA-256 of the data (`../agent-kv/dist/blob-store.js`).
@@ -405,6 +450,10 @@ Checked against: charmbracelet/crush@52c0682 (main, 2026-12-14) and the docs in 
 - Compaction keeps displaced transcript regions per session in `<data_dir>/compaction/<sessionID>/<unix>-<id>.txt`, at most 5 per session ([transcript.go#L14-L39](https://github.com/charmbracelet/crush/blob/52c06828830cc2f16acc9aa3956e664570587c0f/internal/compaction/transcript.go#L14-L39), [#L80-L95](https://github.com/charmbracelet/crush/blob/52c06828830cc2f16acc9aa3956e664570587c0f/internal/compaction/transcript.go#L80-L95)).
 - Completed plans are saved per project, not per session, to `<cwd>/.crush/plans/<name>.md` ([plan_persistence.go#L69-L81](https://github.com/charmbracelet/crush/blob/52c06828830cc2f16acc9aa3956e664570587c0f/internal/agent/plan_persistence.go#L69-L81)).
 - File history is in the `files` table of `crush.db`, keyed by session, not on disk ([20250424200609_initial.sql#L24-L34](https://github.com/charmbracelet/crush/blob/52c06828830cc2f16acc9aa3956e664570587c0f/internal/db/migrations/20250424200609_initial.sql#L24-L34)).
+
+### Memory
+
+- No directory. With `options.compaction.observe_memory` on, it records a session's decisions in the database ([ledger.go#L1-L4](https://github.com/charmbracelet/crush/blob/cac8b605bd0e145e713c32df7a4602197997d460/internal/ledger/ledger.go#L1-L4), [Docs: 05-options.md#L180](https://github.com/charmbracelet/crush/blob/cac8b605bd0e145e713c32df7a4602197997d460/docs/configuration/05-options.md#L180)).
 
 ### Message text
 
@@ -455,6 +504,10 @@ Checked against: Factory docs at docs.factory.com on 2026-12-14 ([CLI reference]
 - Spec Mode plans, when "Save spec as Markdown" is on, go to `.factory/docs` in the nearest project `.factory` directory, else `~/.factory/docs` ([Docs: Interaction Modes](https://docs.factory.com/autonomy-and-safety/specification-mode)); the settings reference instead gives `specSaveDir` a default of `~/.factory/specs` ([Docs: Settings](https://docs.factory.com/droid-cli/settings)). The two pages disagree.
 - Shared, not per session: generated images in `~/.factory/generated-images/` ([Docs: Image generation](https://docs.factory.com/droid-cli/image-generation)); worktrees in `~/.factory/worktrees/<8-character group>/<repository name>/` ([Docs: CLI reference, git worktrees](https://docs.factory.com/droid-cli/cli-reference#git-worktrees)); temp files in `~/.factory/temp` (binary: `ke("temp")`).
 
+### Memory
+
+- None found for sessions. In the 1.33.0 binary, `memory/` directories belong to automations.
+
 ### Message text
 
 - Message lines: `{type:"message", id, timestamp, seq?, parentId?, message:{role, content, visibility?, systemNotice?, ...}}`, where `content` is a string or an array of blocks. Binary schema: `Uc=ue.extend({type:c("message"),id:H().optional().catch(void 0),message:e({role:g(Fu),systemNotice:c(!0).optional().catch(void 0),content:J([H(),I(Z())]),visibility:g(eeH).optional(),isUserVisible:d().optional(),hiddenFromUserViews:d().optional(),hookEventName:H().optional()}).passthrough()})`; writers emit `{type:"message",id:...,timestamp:new Date().toISOString(),message:{role:"assistant",visibility:"user_only",content:[{type:"text",text:...}]}}`.
@@ -495,6 +548,10 @@ Checked against: earendil-works/pi (formerly badlogic/pi-mono; GitHub redirects)
 ### Scratch and artifacts
 
 - None per session. Files Pi writes for output the model was not shown in full, such as truncated tool output, go to the OS temp directory as `<prefix>-<random hex><ext>` with no session key. ([output-files.ts#L1-L20](https://github.com/earendil-works/pi/blob/b008d46c1c1fd04c06ba26689613cc7a0b1c58ca/packages/coding-agent/src/utils/output-files.ts#L1-L20))
+
+### Memory
+
+- None found in its docs at [earendil-works/pi@5af5d4a](https://github.com/earendil-works/pi/tree/5af5d4a76c24dbf1b3113a935a44be307083e45f/packages/coding-agent/docs).
 
 ### Message text
 
@@ -541,6 +598,11 @@ Checked against: kiro.dev docs on 2026-12-14 ([Session Management](https://kiro.
 - No per-session scratch directory is documented.
 - A V3 session directory also holds `tool-outputs/` for spilled tool output and `snapshots/` for the file snapshots used by rewind (package: `toolOutputPathIn(e,n){let r=Or.join(e,"tool-outputs"),...}`, `snapshotFile(e,n,r,i){let o=this.getSessionPath(e,n),s=Or.join(o,"snapshots"),...}`).
 - `/chat save <name>.zip` exports a V3 session archive; 2.x wrote JSON ([Docs: Session Management](https://kiro.dev/docs/cli/chat/session-management/)).
+
+### Memory
+
+- `~/.kiro/memories/`, or `~/.kiro/identities/<user>/memories/` with memory sync on, for all workspaces ([Docs: Memory](https://kiro.dev/docs/memory/)). Existing local memories stay when syncing is turned on or off, so ayyceedee takes whichever changed last.
+- Unverified: that `KIRO_HOME` moves these as it does sessions.
 
 ### Message text
 

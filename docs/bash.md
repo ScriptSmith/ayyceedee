@@ -42,7 +42,7 @@ For Ctrl-R, the script changes to the directory the session ran in and runs the 
 - It leaves out a Copilot session with no name or summary unless the session has files. ayyceedee lists it under its first prompt. Of a name that runs over several lines, the script shows the first.
 - It shows where a Claude Code session started, even after `/cd` has moved it.
 - It doesn't list scratchpads whose transcripts are gone, and it doesn't check whether a transcript is a subagent's, as ayyceedee does for older versions of Claude Code.
-- It has no search of what was said, no preview, and no `read`, `id` or `state` actions. It doesn't copy anything, and doesn't mark the sessions that are open.
+- It has no search of what was said, no preview, and no `read`, `id`, `state` or `memory` actions. It doesn't copy anything, and doesn't mark the sessions that are open.
 - It takes no options, so it has none of `--list`, `--json`, `--latest` or the filters by agent, time and project. Typing an agent, a date or a directory into fzf filters the list instead.
 - Tab doesn't choose what Enter does. Ctrl-O and Ctrl-R are the other two actions.
 - It doesn't read ayyceedee's config file, so it resumes sessions with the agents' plain commands.

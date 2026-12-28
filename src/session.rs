@@ -79,6 +79,12 @@ impl Agent {
         }
     }
 
+    /// Whether the agent keeps what it remembers between sessions in a directory. Copilot's
+    /// memories are in the user's GitHub account, and Crush's in its sessions' database.
+    pub fn keeps_memory(self) -> bool {
+        !matches!(self, Agent::Copilot | Agent::Crush | Agent::Droid | Agent::Pi)
+    }
+
     /// Whether the agent leaves word of which of its sessions are open.
     pub fn tells_running(self) -> bool {
         matches!(self, Agent::Claude | Agent::Copilot)
@@ -106,6 +112,9 @@ pub enum Dest {
     State,
     /// The directory the session ran in
     Cwd,
+    /// Where the agent keeps what it remembers between sessions: for the session's project, or
+    /// for all of them
+    Memory,
 }
 
 impl Dest {
@@ -114,6 +123,7 @@ impl Dest {
             Dest::Files => "files",
             Dest::State => "state",
             Dest::Cwd => "cwd",
+            Dest::Memory => "memory",
         }
     }
 }
@@ -131,10 +141,11 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 6] = [
+    pub const ALL: [Action; 7] = [
         Action::Go(Dest::Files),
         Action::Go(Dest::State),
         Action::Go(Dest::Cwd),
+        Action::Go(Dest::Memory),
         Action::Resume,
         Action::Read,
         Action::Id,
@@ -174,6 +185,8 @@ pub struct Session {
     /// The scratch or artifact directory, which may not exist yet.
     pub files: Option<PathBuf>,
     pub state: PathBuf,
+    /// The agent's memory directory, if it has saved anything there.
+    pub memory: Option<PathBuf>,
     /// Where the session's messages are.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transcript: Option<Transcript>,
@@ -231,6 +244,7 @@ impl Session {
             updated,
             files: None,
             state,
+            memory: None,
             transcript: None,
             running: None,
         }
@@ -293,23 +307,38 @@ impl Session {
     }
 
     /// The directory for `dest`, and the kind it turned out to be: files falls back to the
-    /// session's working directory, and that to its state directory.
-    pub fn dir(&self, dest: Dest) -> (Dest, &Path) {
-        match (dest, &self.files, &self.cwd) {
+    /// session's working directory, and that to its state directory. None only for memory.
+    pub fn dir(&self, dest: Dest) -> Option<(Dest, &Path)> {
+        Some(match (dest, &self.files, &self.cwd) {
+            (Dest::Memory, ..) => (Dest::Memory, self.memory.as_deref()?),
             (Dest::Files, Some(files), _) => (Dest::Files, files),
             (Dest::Files | Dest::Cwd, _, Some(cwd)) => (Dest::Cwd, cwd),
             _ => (Dest::State, &self.state),
+        })
+    }
+
+    /// Why there is no memory directory to go to.
+    pub fn no_memory(&self) -> String {
+        let product = self.agent.product();
+        match &self.cwd {
+            _ if !self.agent.keeps_memory() => format!("{product} keeps no memory directory"),
+            Some(cwd) => format!("{product} has saved no memory for {}", util::tilde(cwd)),
+            None => format!("{product} has saved no memory for this session"),
         }
     }
 
     /// The directory for `dest`, made first if it is the files directory.
     pub fn open(&self, dest: Dest) -> Result<PathBuf, String> {
-        let (kind, dir) = self.dir(dest);
+        let (kind, dir) = self.dir(dest).ok_or_else(|| self.no_memory())?;
         if kind == Dest::Files && !dir.is_dir() {
             util::create_dir_private(dir).map_err(|e| format!("could not create {}: {e}", dir.display()))?;
         }
         if !dir.is_dir() {
-            let what = if kind == Dest::Cwd { "working" } else { "state" };
+            let what = match kind {
+                Dest::Cwd => "working",
+                Dest::Memory => "memory",
+                Dest::Files | Dest::State => "state",
+            };
             return Err(format!(
                 "{} no longer exists; it was the {what} directory of {} session {}",
                 dir.display(),
@@ -328,13 +357,13 @@ mod tests {
     #[test]
     fn actions_cycle() {
         let mut a = Action::Go(Dest::Files);
-        let seen: Vec<&str> = (0..6)
+        let seen: Vec<&str> = (0..7)
             .map(|_| {
                 a = a.next();
                 a.name()
             })
             .collect();
-        assert_eq!(seen, ["state", "cwd", "resume", "read", "id", "files"]);
+        assert_eq!(seen, ["state", "cwd", "memory", "resume", "read", "id", "files"]);
         assert_eq!(Action::Go(Dest::Files).previous(), Action::Id);
         assert_eq!(Action::Resume.previous().next(), Action::Resume);
     }
@@ -343,13 +372,21 @@ mod tests {
     fn falls_back() {
         let t = Timestamp::UNIX_EPOCH;
         let mut s = Session::new(Agent::Codex, "x", t, "/state".into());
-        assert_eq!(s.dir(Dest::Files), (Dest::State, Path::new("/state")));
-        assert_eq!(s.dir(Dest::Cwd), (Dest::State, Path::new("/state")));
+        assert_eq!(s.dir(Dest::Files), Some((Dest::State, Path::new("/state"))));
+        assert_eq!(s.dir(Dest::Cwd), Some((Dest::State, Path::new("/state"))));
         s.cwd = Some("/work".into());
-        assert_eq!(s.dir(Dest::Files), (Dest::Cwd, Path::new("/work")));
-        assert_eq!(s.dir(Dest::State), (Dest::State, Path::new("/state")));
+        assert_eq!(s.dir(Dest::Files), Some((Dest::Cwd, Path::new("/work"))));
+        assert_eq!(s.dir(Dest::State), Some((Dest::State, Path::new("/state"))));
         s.files = Some("/files".into());
-        assert_eq!(s.dir(Dest::Files), (Dest::Files, Path::new("/files")));
-        assert_eq!(s.dir(Dest::Cwd), (Dest::Cwd, Path::new("/work")));
+        assert_eq!(s.dir(Dest::Files), Some((Dest::Files, Path::new("/files"))));
+        assert_eq!(s.dir(Dest::Cwd), Some((Dest::Cwd, Path::new("/work"))));
+        // Memory has no other directory to fall back to.
+        assert_eq!(s.dir(Dest::Memory), None);
+        assert_eq!(s.open(Dest::Memory), Err("Codex CLI has saved no memory for /work".into()));
+        s.memory = Some("/memory".into());
+        assert_eq!(s.dir(Dest::Memory), Some((Dest::Memory, Path::new("/memory"))));
+        s.agent = Agent::Crush;
+        s.memory = None;
+        assert_eq!(s.open(Dest::Memory), Err("Crush keeps no memory directory".into()));
     }
 }

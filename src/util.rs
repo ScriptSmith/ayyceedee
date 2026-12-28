@@ -30,6 +30,50 @@ pub fn tilde(path: &Path) -> String {
     }
 }
 
+/// A path as Claude Code and Qwen Code name a project's directory after it: with a dash for
+/// each UTF-16 code unit that isn't an ASCII letter or digit.
+pub fn dashed(path: &Path) -> String {
+    let mut out = String::new();
+    for c in path.to_string_lossy().chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c);
+        } else {
+            out.extend(std::iter::repeat_n('-', c.len_utf16()));
+        }
+    }
+    out
+}
+
+/// The top of the git repository `dir` is in, or for a linked worktree, of its main checkout.
+pub fn repository(dir: &Path) -> Option<PathBuf> {
+    let top = dir.ancestors().find(|d| d.join(".git").exists())?;
+    let git = top.join(".git");
+    // A worktree's .git is a file that names its own directory in the repository's .git, where
+    // commondir leads to that .git. A submodule's has no commondir.
+    let own = std::fs::read_to_string(&git).ok();
+    let own = own.as_deref().and_then(|t| t.strip_prefix("gitdir:")).map(|to| resolve(top, to.trim()));
+    let common = own.and_then(|own| Some(resolve(&own, std::fs::read_to_string(own.join("commondir")).ok()?.trim())));
+    match common {
+        Some(common) if common.ends_with(".git") => common.parent().map(Path::to_path_buf),
+        _ => Some(top.to_path_buf()),
+    }
+}
+
+/// `path` from `base`, with its `..`s taken out.
+fn resolve(base: &Path, path: &str) -> PathBuf {
+    let mut out = base.to_path_buf();
+    for part in Path::new(path).components() {
+        match part {
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            std::path::Component::CurDir => {}
+            part => out.push(part),
+        }
+    }
+    out
+}
+
 /// Text on one line, with runs of whitespace made one space.
 pub fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -348,6 +392,20 @@ mod tests {
         assert_eq!(json_str_field(buf, "cwd").as_deref(), Some("/a \"b\"\\c"));
         assert_eq!(json_str_field(buf, "missing"), None);
         assert_eq!(json_str_field(br#""cwd":"cut"#, "cwd"), None);
+    }
+
+    #[test]
+    fn dashes() {
+        assert_eq!(dashed(Path::new("/home/u/src/a_b.c")), "-home-u-src-a-b-c");
+        assert_eq!(dashed(Path::new("/é/🦀")), "-----");
+    }
+
+    #[test]
+    fn resolves() {
+        assert_eq!(resolve(Path::new("/r/.git/worktrees/w"), "../.."), Path::new("/r/.git"));
+        assert_eq!(resolve(Path::new("/w"), "./../r/.git/worktrees/w"), Path::new("/r/.git/worktrees/w"));
+        #[cfg(unix)]
+        assert_eq!(resolve(Path::new("/w"), "/r/.git/worktrees/w"), Path::new("/r/.git/worktrees/w"));
     }
 
     #[test]

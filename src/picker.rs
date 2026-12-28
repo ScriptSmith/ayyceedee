@@ -353,10 +353,10 @@ impl<'a> Picker<'a> {
     fn problem(&mut self, i: usize, action: Action) -> Option<String> {
         let s = &self.sessions[i];
         match action {
-            Action::Go(dest) => {
-                let (kind, dir) = s.dir(dest);
-                (kind != Dest::Files && !dir.is_dir()).then(|| "gone".to_string())
-            }
+            Action::Go(dest) => match s.dir(dest) {
+                Some((kind, dir)) => (kind != Dest::Files && !dir.is_dir()).then(|| "gone".to_string()),
+                None => Some(s.no_memory()),
+            },
             Action::Resume => {
                 let Some(cmd) = s.resume_command() else {
                     return Some(format!("ayyceedee can't resume {} sessions", s.agent.product()));
@@ -748,7 +748,7 @@ impl<'a> Picker<'a> {
         let off = self.style(Style::new().fg(Color::DarkGray));
         let dim = self.style(Style::new().add_modifier(Modifier::DIM));
         let warn = self.style(Style::new().fg(Color::Yellow));
-        let menu = width >= 70;
+        let menu = width >= 78;
         let mut spans = Vec::new();
         let mut used = 0;
         for action in Action::ALL {
@@ -768,7 +768,7 @@ impl<'a> Picker<'a> {
                 let (mark, color) = running_mark(Some(running));
                 let product = s.agent.product();
                 let words = match running {
-                    _ if !menu => running_words(Some(running)).unwrap_or_default().to_string(),
+                    _ if width < 120 => running_words(Some(running)).unwrap_or_default().to_string(),
                     Running::Working => format!("{product} is working on it"),
                     Running::Waiting => format!("{product} is waiting for you"),
                     Running::Open => format!("open in {product}"),
@@ -785,17 +785,22 @@ impl<'a> Picker<'a> {
         let room = width.saturating_sub(used + 1 + hint.len() + state_w);
         spans.push(Span::raw(" "));
         let (what, note) = match self.action {
-            Action::Go(dest) => {
-                let (kind, dir) = s.dir(dest);
-                let note = match (kind, dir.is_dir()) {
-                    (Dest::Files, false) => "  (made when chosen)".to_string(),
-                    (_, false) => "  (gone)".to_string(),
-                    (Dest::Cwd, true) if kind != dest => format!("  (where it ran: {} keeps no files)", s.agent.name()),
-                    (Dest::State, true) if kind != dest => "  (its records: where it ran is unknown)".to_string(),
-                    _ => String::new(),
-                };
-                (fit_left(&util::tilde(dir), room.saturating_sub(note.chars().count())), note)
-            }
+            Action::Go(dest) => match s.dir(dest) {
+                Some((kind, dir)) => {
+                    let note = match (kind, dir.is_dir()) {
+                        (Dest::Files, false) => "  (made when chosen)".to_string(),
+                        (_, false) => "  (gone)".to_string(),
+                        (Dest::Cwd, true) if kind != dest => {
+                            format!("  (where it ran: {} keeps no files)", s.agent.name())
+                        }
+                        (Dest::State, true) if kind != dest => "  (its records: where it ran is unknown)".to_string(),
+                        _ => String::new(),
+                    };
+                    (fit_left(&util::tilde(dir), room.saturating_sub(note.chars().count())), note)
+                }
+                None if s.agent.keeps_memory() => (String::new(), "no memory saved".to_string()),
+                None => (String::new(), "keeps no memory".to_string()),
+            },
             Action::Resume => match (s.resume_command(), &s.cwd) {
                 (Some(cmd), cwd) => {
                     let place = cwd.as_deref().map(|c| format!(" in {}", util::tilde(c))).unwrap_or_default();
@@ -1303,7 +1308,65 @@ mod tests {
         let row = |y| (0..80).map(|x| buffer[(x, y)].symbol()).collect::<String>();
         assert!(row(1).contains("task 17"));
         assert!(row(2).trim().is_empty());
-        assert!(row(11).starts_with(" files  state  cwd  resume  read  id  s17"));
+        assert!(row(11).starts_with(" files  state  cwd  memory  resume  read  id  s17"));
+    }
+
+    #[test]
+    fn leaves_room_for_the_directory() {
+        use ratatui::backend::TestBackend;
+        let mut session = Session::new(Agent::Claude, "s".to_string(), Timestamp::UNIX_EPOCH, "/nowhere".into());
+        session.files = Some("/nowhere/s/123456789012/scratchpad".into());
+        session.running = Some(Running::Waiting);
+        let sessions = [session];
+        let options = Options {
+            action: Action::Go(Dest::Files),
+            deep: false,
+            limit: None,
+            height: Height::default(),
+            icons: Icons::None,
+            status: true,
+            preview: false,
+            mouse: false,
+        };
+        for (width, words) in [(100, "waiting for you"), (120, "Claude Code is waiting for you")] {
+            let mut picker = Picker::new(&sessions, "", &options);
+            let mut term = Terminal::new(TestBackend::new(width, 5)).unwrap();
+            term.draw(|f| picker.draw(f)).unwrap();
+            let buffer = term.backend().buffer();
+            let footer = (0..width).map(|x| buffer[(x, 4)].symbol()).collect::<String>();
+            assert!(footer.contains("scratchpad  (made when chosen)") && footer.contains(words), "{footer}");
+        }
+    }
+
+    #[test]
+    fn stays_without_memory() {
+        use ratatui::backend::TestBackend;
+        let session = |agent| Session::new(agent, "s".to_string(), Timestamp::UNIX_EPOCH, "/nowhere".into());
+        let mut kept = session(Agent::Claude);
+        kept.memory = Some(std::env::temp_dir());
+        let sessions = [session(Agent::Codex), session(Agent::Crush), kept];
+        let options = Options {
+            action: Action::Go(Dest::Memory),
+            deep: false,
+            limit: None,
+            height: Height::default(),
+            icons: Icons::None,
+            status: false,
+            preview: false,
+            mouse: false,
+        };
+        let mut picker = Picker::new(&sessions, "", &options);
+        let mut term = Terminal::new(TestBackend::new(80, 6)).unwrap();
+        let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
+        for (n, said) in ["no memory saved", "keeps no memory"].into_iter().enumerate() {
+            picker.selected = n;
+            term.draw(|f| picker.draw(f)).unwrap();
+            let buffer = term.backend().buffer();
+            assert!((0..80).map(|x| buffer[(x, 5)].symbol()).collect::<String>().contains(said));
+            assert!(picker.key(enter).is_none());
+        }
+        picker.selected = 2;
+        assert!(matches!(picker.key(enter), Some(Outcome::Chosen(2, Action::Go(Dest::Memory)))));
     }
 
     #[test]

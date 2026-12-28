@@ -1,7 +1,7 @@
 //! Claude Code keeps a transcript of each session in ~/.claude/projects/<project>/<id>.jsonl, and
 //! gives each session a scratchpad in its temporary directory: <tmp>/claude-<uid>/s/<key>/scratchpad,
 //! where <key> comes from the session ID, or <tmp>/claude-<uid>/<project>/<id>/scratchpad in
-//! older versions.
+//! older versions. What it remembers of a project is in ~/.claude/projects/<project>/memory.
 
 use std::collections::{HashMap, HashSet};
 use std::io::BufRead;
@@ -67,7 +67,7 @@ pub fn scan_in(config: &Path, tmp: &Path) -> Vec<Session> {
             }
         }
     }
-    let mut sessions: Vec<Session> = each(&transcripts, |path| read_transcript(path, tmp));
+    let mut sessions: Vec<Session> = each(&transcripts, |path| read_transcript(path, tmp, config));
     let known: HashSet<PathBuf> = sessions.iter().filter_map(|s| s.files.clone()).collect();
     sessions.extend(orphan_scratchpads(tmp, &known));
     let open = running(config);
@@ -100,7 +100,7 @@ fn running(config: &Path) -> HashMap<String, Running> {
     open
 }
 
-fn read_transcript(path: &Path, tmp: &Path) -> Option<Session> {
+fn read_transcript(path: &Path, tmp: &Path, config: &Path) -> Option<Session> {
     let id = path.file_stem()?.to_str()?;
     let project_dir = path.parent()?;
     let project = project_dir.file_name()?;
@@ -144,7 +144,47 @@ fn read_transcript(path: &Path, tmp: &Path) -> Option<Session> {
     let new = tmp.join("s").join(scratch_key(id)).join("scratchpad");
     let old = tmp.join(project).join(id).join("scratchpad");
     session.files = Some(if !new.exists() && old.exists() { old } else { new });
+    session.memory = memory(config, project_dir, session.cwd.as_deref());
     Some(session)
+}
+
+/// Where Claude Code keeps its memory of the project a session ran in. It names the directory
+/// after the repository, so that worktrees and subdirectories share one, while transcripts go
+/// by the directory the session ran in.
+fn memory(config: &Path, project_dir: &Path, cwd: Option<&Path>) -> Option<PathBuf> {
+    let root = cwd.and_then(|cwd| util::repository(still_there(cwd)?));
+    if let Some(dir) = memory_setting(config, root.as_deref(), cwd) {
+        return super::memory([dir]);
+    }
+    let shared = root.map(|root| config.join("projects").join(util::dashed(&root)).join("memory"));
+    super::memory(shared.into_iter().chain([project_dir.join("memory")]))
+}
+
+/// The directory a session ran in, or if that was a worktree Claude Code made in
+/// <repository>/.claude/worktrees and has since removed, the repository.
+fn still_there(cwd: &Path) -> Option<&Path> {
+    if cwd.is_dir() {
+        return Some(cwd);
+    }
+    cwd.ancestors().find(|d| d.ends_with(".claude/worktrees"))?.parent()?.parent()
+}
+
+/// The autoMemoryDirectory setting, from the project's local settings, which are at the top of
+/// its repository, its shared ones or the user's.
+fn memory_setting(config: &Path, root: Option<&Path>, cwd: Option<&Path>) -> Option<PathBuf> {
+    let project = |dir: &Path, name: &str| dir.join(".claude").join(name);
+    let files = [
+        root.map(|d| project(d, "settings.local.json")),
+        cwd.map(|d| project(d, "settings.local.json")),
+        cwd.map(|d| project(d, "settings.json")),
+        Some(config.join("settings.json")),
+    ];
+    files.into_iter().flatten().find_map(|file| {
+        let settings = util::read_json(&file)?;
+        let dir = util::str_of(&settings, "autoMemoryDirectory")?;
+        let dir = dir.strip_prefix("~/").map_or_else(|| PathBuf::from(dir), |rest| util::home().join(rest));
+        dir.is_absolute().then_some(dir)
+    })
 }
 
 /// The first slash command run in a session, such as /mcp, for sessions that had nothing else.

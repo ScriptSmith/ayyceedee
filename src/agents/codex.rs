@@ -1,6 +1,7 @@
 //! Codex CLI writes each session to ~/.codex/sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl
 //! (.jsonl.zst once compressed) and indexes them in ~/.codex/state_<n>.sqlite. It keeps no
-//! scratch directory.
+//! scratch directory. What it remembers of all projects is in ~/.codex/memories, or in
+//! ~/.codex/memories_v2 for those who turned memories on later.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -47,12 +48,24 @@ pub fn scan_in(home: &Path, db_home: &Path) -> Vec<Session> {
     }
     sessions.extend(found.into_values());
 
+    let memory = memory(&home);
     for session in &mut sessions {
+        session.memory = memory.clone();
         if let Some(name) = names.get(&session.id) {
             session.title = util::one_line(name);
         }
     }
     sessions
+}
+
+/// The memory directory in use: the first version's if there is one, unless the config file
+/// chooses the second.
+fn memory(home: &Path) -> Option<PathBuf> {
+    let config = std::fs::read_to_string(home.join("config.toml")).unwrap_or_default();
+    let config: toml::Table = toml::from_str(&config).unwrap_or_default();
+    let version = config.get("memories").and_then(|m| m.get("version")).and_then(|v| v.as_str());
+    let names = if version == Some("v2") { ["memories_v2", "memories"] } else { ["memories", "memories_v2"] };
+    super::memory(names.map(|n| home.join(n)))
 }
 
 /// Where the state database is, which CODEX_SQLITE_HOME can move.

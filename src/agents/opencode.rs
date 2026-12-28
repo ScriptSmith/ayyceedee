@@ -1,6 +1,7 @@
 //! OpenCode keeps its sessions in ~/.local/share/opencode/opencode.db, and in older versions as
 //! JSON files in storage/session/<project>/<id>.json. It keeps no scratch directory, and its
-//! subagents' sessions are left out.
+//! subagents' sessions are left out. With its home_memory flag on, it remembers things about
+//! all projects in ~/.local/share/opencode/files/memory.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -77,7 +78,8 @@ pub fn scan_in(root: &Path) -> Vec<Session> {
             }
         }
     }
-    by_id.into_values().collect()
+    let memory = super::memory([root.join("files").join("memory")]);
+    by_id.into_values().map(|s| Session { memory: memory.clone(), ..s }).collect()
 }
 
 /// Every session a table has, listed or not.

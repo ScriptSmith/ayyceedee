@@ -24,6 +24,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use rusqlite::{Connection, OpenFlags, Row};
 
 use crate::session::{Agent, Session};
+use crate::util;
 
 /// A place where an agent keeps sessions, for `acd agents`.
 pub struct Location {
@@ -109,6 +110,25 @@ pub fn entries(dir: &Path) -> Vec<DirEntry> {
 
 pub fn subdirs(dir: &Path) -> Vec<PathBuf> {
     entries(dir).into_iter().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()).collect()
+}
+
+/// The first of these memory directories with a file in it, since agents make them before they
+/// have anything to remember. Hidden files are records of their own, such as locks.
+pub fn memory(dirs: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
+    dirs.into_iter().find(|d| has_files(d))
+}
+
+fn has_files(dir: &Path) -> bool {
+    entries(dir).iter().any(|e| {
+        let hidden = e.file_name().as_encoded_bytes().starts_with(b".");
+        !hidden && (!e.file_type().is_ok_and(|t| t.is_dir()) || has_files(&e.path()))
+    })
+}
+
+/// These directories, the last changed first.
+pub fn newest_first(mut dirs: Vec<PathBuf>) -> Vec<PathBuf> {
+    dirs.sort_by_key(|d| std::cmp::Reverse(util::mtime(d)));
+    dirs
 }
 
 /// A read-only connection to an agent's database, which the agent may be writing to.

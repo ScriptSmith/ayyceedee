@@ -1,7 +1,7 @@
 //! Gemini CLI gives each project a directory, ~/.gemini/tmp/<slug>/, whose .project_root holds
 //! the project's path. Sessions are chats/session-<time>-<id>.jsonl in it (.json in older
 //! versions), and each session has its own directory, <slug>/<session id>/, for its plans,
-//! tasks and tracker.
+//! tasks and tracker. What it remembers of the project is in <slug>/memory/.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -105,6 +105,7 @@ fn read(path: &Path, project: &Path, cwd: Option<PathBuf>) -> Option<Session> {
     s.created = meta.get("startTime").and_then(util::json_time);
     s.cwd = cwd;
     s.files = Some(project.join(id));
+    s.memory = super::memory([project.join("memory")]);
     s.transcript = Some(Transcript::File(path.to_path_buf()));
     Some(s)
 }
